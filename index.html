@@ -388,7 +388,7 @@ const ROSTER = [
     look: { skin: '#ead8cc', hair: '#c9c6d8', style: 'slick', eye: '#ff2a55', mouth: 'smirk', outfit: '#2a0f1e', trim: '#ff1a8c', collar: '#5c1235', acc: ['monocle'] },
     taunts: ['Você travou antes da minha jogada terminar.', 'Gravei seus movimentos. Repeti. Venci.'], lose: 'Minha gravação... corrompida?!' },
   { id: 'pegaso', name: 'Pégaso', stand: '『BOLA FANTASMA』', col: '#9b7bff', power: 'seerro', cd: 10, bet: 'mid',
-    desc: 'A bola some no meio do caminho.', rush: 'OCULTAR! OCULTAR!',
+    desc: 'A bola some ao sair da raquete dele e reaparece aos poucos, bem fraca.', rush: 'OCULTAR! OCULTAR!',
     ai: { speed: 480, dead: 10, start: 0.28, err: 22 },
     look: { skin: '#f0d6c8', hair: '#1a2a6a', style: 'wavy', eye: '#7b5cd6', mouth: 'smirk', outfit: '#e8e8f0', shirt: '#c026d3', trim: '#ff1a8c', acc: ['eyepatch'] },
     taunts: ['Você nem viu a bola. Assim como não vê seus erros.', 'Bola escondida é bola que vence.'], lose: 'Meu olho... não previu isso.' },
@@ -1713,7 +1713,10 @@ function neonBack(k) {
 // rastro de células: a bola acende cada célula nova por onde passa
 let lastCell = '';
 // Bola Fantasma (Pégaso): a bola some no meio do caminho; nada pode revelar o trajeto
-function ballHidden() { const b = S.ball; return powersOn() && S.pw.hide && b.vx < 0 && b.x > W * 0.2 && b.x < W * 0.74; }
+// some na rebatida do Pégaso e vai de 0% a 30% de visibilidade nos primeiros 60% da travessia; fica em 30% até o JoJo rebater
+const HIDE_MAX = 0.3, HIDE_RAMP = 0.6;
+function ballHidden() { return powersOn() && S.pw.hide && S.ball.vx < 0; }
+function hideAlpha() { return HIDE_MAX * clamp((RX - S.ball.x) / (W * HIDE_RAMP), 0, 1); }
 function neonTrail() {
   if (S.phase !== 'play' || (!S.react && S.combo < 12) || ballHidden()) return;
   const b = S.ball, c = Math.floor(b.x / 48), r = Math.floor(b.y / 27), key = c + ',' + r;
@@ -2021,8 +2024,8 @@ function draw() {
   paddle(LX, S.p1.y, camo > 0 ? '#3a2050' : CHARS.p1.col, PH * p1Size(), camo > 0 ? 0.3 : 1, 'l');
   paddle(RX, S.p2.y, CHARS.p2.col, PH * S.p2.size, 1, 'r');
   drawCards();
-  if (S.phase !== 'menu' && S.phase !== 'boom' && !hidden) {
-    if (k >= 12 && !imp) {
+  if (S.phase !== 'menu' && S.phase !== 'boom') {
+    if (k >= 12 && !imp && !hidden) {
       // fantasmas cromáticos
       const o = Math.min(7, (k - 11) * 1.2);
       cx.globalAlpha = 0.5;
@@ -2030,7 +2033,9 @@ function draw() {
       cx.fillStyle = '#2ae8ff'; cx.beginPath(); cx.arc(b.x + o, b.y, BR, 0, 7); cx.fill();
       cx.globalAlpha = 1;
     }
+    if (hidden) cx.globalAlpha = hideAlpha();  // Bola Fantasma: quase invisível
     ballDraw(b.x, b.y, b.color, 14 + S.mult * 4 + k);
+    cx.globalAlpha = 1;
   }
   if (powersOn() && S.pw.decoy) ballDraw(S.pw.decoy.x, S.pw.decoy.y, b.color, 14 + S.mult * 4);
   // raios em volta da bola (a partir da 18ª pancada)
