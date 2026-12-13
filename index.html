@@ -1,0 +1,2263 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>DUELO DE PHONGS</title>
+
+<meta name="claude:search" content="Duelo de Phongs é um jogo de Pong arcade com estética de anime de duelo e modo campanha: o novato JoJo enfrenta dez duelistas em sequência, cada um com um Phong, um poder que divide a bola, faz curva, esconde a bola ou para o tempo. A bola acelera a cada rebatida, com congelamento de impacto e efeitos estilo mangá numa arena neon que esquenta. Uma moeda decide quem começa, e antes de cada ponto os dois apostam bolas: quem faz o ponto leva as do outro, e quem fica sem bolas é eliminado. Quem fica com uma bola só desperta o seu Phong. Tem duelo livre, 2 jogadores locais, cartas de poderes com recarga e experiência na campanha e controles de toque para celular na horizontal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Bangers&family=Chakra+Petch:wght@500;700&family=Zen+Kaku+Gothic+New:wght@900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: arcade barulhento, duelo de mangá
+   IDEA: a arena é uma grade neon viva que esquenta; as telas de derrota são páginas de mangá impressas em retícula
+   PICTURE: o próprio jogo, com grade de células acesas e a bola em brasa
+   COLOUR and TYPE: neon da versão anterior: azul-noite, ciano x magenta, bola amarela, roxo JoJo; Audiowide no HUD, Bangers nos gritos
+   LAYOUT: HUD fino, arena 16:9 central, colunas de toque laterais no celular, sobreposições roláveis */
+:root{color-scheme:dark;--bg:#05060f;--ink:#eef1ff;--c:#00e5ff;--xl:#00e5ff;--xd:#107c41;--y:#ffd23f;--m:#ff1a8c;--p:#c026d3;--paper:#fffdf4}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);overscroll-behavior:none}
+body{font:16px/1.45 "Chakra Petch",system-ui,sans-serif;height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.shout{font-family:Bangers,Impact,"Arial Black",sans-serif;letter-spacing:.03em;font-weight:400}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hud{flex:none;display:flex;align-items:center;gap:10px;height:52px;padding:0 12px;background:#070a1a;border-bottom:1px solid #3a1d5c}
+.brand{font:400 22px Audiowide,"Chakra Petch",sans-serif;color:#fff;text-shadow:0 0 10px #00e5ff;white-space:nowrap;margin-right:auto}
+.brand span{color:var(--m);text-shadow:0 0 10px var(--m)}
+.chip{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-radius:12px;background:#0d1226;border:1px solid #2a3150;white-space:nowrap;font:400 15px Audiowide,"Chakra Petch",sans-serif}
+.chip.vs{gap:10px;color:#8a93b8}
+.sq{display:grid;place-items:center;min-width:28px;height:28px;padding:0 6px;border-radius:7px;color:#05060f;font:400 15px "Chakra Petch",sans-serif;letter-spacing:1px}
+#s1{background:var(--c)}#s2{background:var(--m)}
+.chip.spd{border-color:#5a4a12;color:var(--y)}
+.chip.pts{border-color:#124a3a;color:#3dffb0}
+#pts{color:#fff}
+.ib{width:42px;height:38px;border-radius:12px;background:#0d1226;border:1px solid #2a3150;display:grid;place-items:center}
+.ib svg{width:20px;height:20px}
+#bPause{background:#ff9f1a;border-color:#ff9f1a;color:#05060f}
+.ib .x{display:none}.ib.off .x{display:block}.ib.off .w{display:none}
+@media (max-width:760px){.brand{display:none}.hud{gap:6px;justify-content:center}.chip{padding:0 8px;font-size:13px}.chip.vs{margin-right:auto}}
+@media (max-height:420px){.hud{height:46px}.chip,.ib{height:34px}}
+</style>
+<style>
+/* cabeçalho de luta (layout da maquete 5a): retrato, nome, bolinhas; no centro, velocidade e 対 */
+.hud{position:relative;gap:8px;padding:0 10px}
+.fs{flex:1;display:flex;align-items:center;gap:8px;min-width:0}
+.fs.r{justify-content:flex-end;text-align:right}
+.fs img{flex:none;width:44px;height:44px;object-fit:cover;background:#0f1a26;clip-path:polygon(0 0,100% 0,85% 100%,0 100%);border-left:5px solid var(--c)}
+.fs.r img{clip-path:polygon(0 0,100% 0,100% 100%,15% 100%);border-left:0;border-right:5px solid var(--m)}
+.hfn{display:flex;flex-direction:column;min-width:0;line-height:1}
+.fs.r .hfn{align-items:flex-end}
+.hfn b{font:400 22px/1 Bangers,Impact,sans-serif;letter-spacing:.06em;color:var(--c);-webkit-text-stroke:3px #07070f;paint-order:stroke fill;text-shadow:2px 2px 0 #f2f4ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.fs.r .hfn b{color:var(--m)}
+.hfn .sq{min-width:0;height:auto;padding:0;color:#f2f4ff;background:none!important;font-size:14px;letter-spacing:2px;margin-top:3px}
+.fm{flex:none;display:flex;align-items:center;gap:10px;height:40px;padding:0 22px;background:#f2f4ff;color:#07070f;clip-path:polygon(6% 0,100% 0,94% 100%,0 100%)}
+.fm #spd{font:400 26px/1 Bangers,Impact,sans-serif;letter-spacing:.04em;-webkit-text-stroke:3px #07070f;paint-order:stroke fill}
+.fm i{font:900 20px "Zen Kaku Gothic New",sans-serif;font-style:normal;color:#ffd23f;background:#07070f;padding:0 6px;transform:rotate(-6deg)}
+.fm small{font:700 12px "Chakra Petch",sans-serif;white-space:nowrap}
+.sbar{position:absolute;left:0;right:0;bottom:-1px;height:3px;background:#0002}
+.sbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd23f,#ff9f1a,#ff1a8c);transition:width .15s}
+#rally{display:none;gap:4px;align-items:baseline;padding:1px 8px;background:#07070f;color:#f2f4ff;font:700 9px "Chakra Petch",sans-serif;letter-spacing:1px;transform:rotate(-3deg);white-space:nowrap}
+#rally b{font:400 18px/1 Bangers,Impact,sans-serif;color:#ffd23f;letter-spacing:0}
+#rally.on{display:flex}
+@media (max-width:760px){.fs img{display:none}.hfn b{font-size:18px}.fm{padding:0 14px}.fm small{display:none}}
+@media (max-height:420px){.fs img{width:36px;height:36px}.fm{height:34px}.hfn b{font-size:19px}#rally b{font-size:19px}}
+/* cabeçalho: o painel da velocidade muda de cor com a velocidade */
+/* contraste: o número da velocidade é sempre escuro no painel claro do centro; o painel muda de cor com a velocidade */
+.fm #spd{color:#07070f!important;-webkit-text-stroke:0}
+.fm #pts{color:inherit}
+.fm[data-lv="1"]{background:#ffd23f}
+.fm[data-lv="2"]{background:#ff4fa0}
+body{transition:background-color .3s}
+</style>
+<header class="hud">
+  <div class="fs l"><img id="hP1" alt=""><div class="hfn"><b id="hN1">JOJO</b><span class="sq" id="s1" aria-label="bolinhas do JoJo">●●●</span></div><div id="cbar" aria-label="Cartas equipadas"></div></div>
+  <div class="fm"><span id="spd">1.0x</span><i>対</i><small>PTS <span id="pts">0</span></small><span id="rally" aria-hidden="true">RALLY <b id="rallyN">×0</b></span></div>
+  <div class="fs r"><div class="hfn"><b id="hN2">RIVAL</b><span class="sq" id="s2" aria-label="bolinhas do rival">●●●</span></div><img id="hP2" alt=""></div>
+  <div class="sbar"><i id="sbarFill"></i></div>
+  <button class="ib" id="bMute" aria-label="Ligar ou desligar som"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="x" d="M16 9l6 6M22 9l-6 6"/></svg></button>
+  <button class="ib" id="bPause" aria-label="Pausar"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+</header>
+
+
+<style>
+.stage{flex:1;display:flex;align-items:stretch;min-height:0}
+.arena{flex:1;position:relative;display:grid;place-items:center;min-height:0;overflow:hidden}
+#cv{display:block;touch-action:none;border:1px solid #3a1d5c;border-radius:6px;background:#05060f;transition:filter .6s}
+#cv.sepia{filter:sepia(.9) contrast(1.1) brightness(.8)}
+.tc{display:none;flex:none;width:86px;flex-direction:column;gap:8px;padding:8px 6px;justify-content:center}
+.tb{flex:1;max-height:150px;border-radius:14px;background:#071a2e;border:2px solid #0e5a78;color:var(--c);font:400 13px Audiowide,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;touch-action:none}
+.tb b{font-size:26px;line-height:1}
+.tb.on{background:#0e5a78;border-color:var(--c);box-shadow:0 0 16px #00e5ff88}
+.tc.r .tb{color:var(--m);border-color:#7a1850;background:#24071a}.tc.r .tb.on{background:#7a1850;border-color:var(--m);box-shadow:0 0 16px #ff1a8c88}
+@media (pointer:coarse){.tc.l{display:flex}body.two .tc.r{display:flex}}
+@keyframes tip{0%{opacity:0;transform:translate(-50%,-8px) scale(.85)}10%{opacity:1;transform:translate(-50%,0) scale(1.06)}18%{transform:translate(-50%,0) scale(1)}82%{opacity:1}100%{opacity:0;transform:translate(-50%,-6px) scale(.97)}}
+/* barra das cartas do JoJo: miniaturas com anel de recarga */
+/* fica no cabeçalho, ao lado do nome do JoJo: a arena fica limpa */
+#cbar{display:none;flex:none;gap:4px;margin-left:auto}
+body.cards #cbar{display:flex}
+.cs{position:relative;width:64px;height:34px;border-radius:7px;display:grid;place-items:center;padding:0 6px;background:conic-gradient(var(--c) var(--p,100%),#1a2140 0) ;box-shadow:0 2px 10px #0008;pointer-events:auto;touch-action:none}
+.cs i{position:absolute;inset:3px;border-radius:5px;background:#0b1024}
+.cs b{position:relative;font:400 8px/1.05 Audiowide,sans-serif;color:#fff;text-align:center;overflow-wrap:anywhere}
+.cs.ready{box-shadow:0 0 14px #00e5ffaa}.cs.ready b{color:var(--c)}
+.cs.aw{--c:#ffd23f}.cs.aw.ready{box-shadow:0 0 14px #ffd23faa}.cs.aw.ready b{color:#ffd23f}
+.cs.aw b::after{content:" ★";color:#ffd23f}
+.cs.empty{--c:#2a3150;opacity:.55}.cs.empty b{color:#8a93b8}
+.cs.act{cursor:pointer}.cs.act b{text-decoration:underline}
+@media (max-height:420px){.cs{width:46px;height:28px;padding:0 3px}.cs b{font-size:7px}body.cards .fs.l img{display:none}body.cards .fm{padding:0 12px;gap:6px}body.cards .hud{gap:5px;padding:0 6px}}
+@media (max-width:900px){body.cards .fm small{display:none}}
+.tb[hidden]{display:none}.tb.golpe{color:#ffd23f;border-color:#7a5a12;background:#2a1f05}.tb.golpe.on{background:#7a5a12;border-color:#ffd23f}
+/* telas de cartas: escolher recompensa e equipar */
+#cards .card{width:min(860px,100%)}
+#cards h2{margin:0;font:400 clamp(24px,4vw,36px)/1.1 Audiowide,sans-serif;color:var(--y)}
+#cards .sub{display:block;margin:4px 0 10px}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;text-align:left}
+.cc{position:relative;display:flex;flex-direction:column;gap:4px;min-height:44px;padding:10px 12px;border-radius:12px;background:#141a33;border:2px solid #2a3150;color:#cfd6f5}
+.cc h3{margin:0;font:400 16px Audiowide,sans-serif;color:#fff}
+.cc p{margin:0;font-size:13px;line-height:1.35}
+.cc small{font-size:12px;opacity:.75}
+.cc .xp{height:6px;border-radius:3px;background:#0b1024;overflow:hidden}.cc .xp span{display:block;height:100%;background:var(--c)}
+.cc[aria-pressed=true]{border-color:var(--c);box-shadow:0 0 16px #00e5ff66;background:#0e2440}
+.cc.aw h3::after{content:" ★";color:#ffd23f}.cc.aw .xp span{background:#ffd23f}
+.cc.new::before{content:"NOVA";position:absolute;top:-9px;right:10px;padding:0 6px;border-radius:5px;background:var(--m);color:#fff;font:400 11px Audiowide,sans-serif}
+@media (max-height:440px){.cc{padding:6px 10px}.cc p{font-size:12px}#cards .sub{margin:2px 0 6px;font-size:13px}}
+/* moeda e aposta: painel pequeno na base da arena, só entre os pontos (a bola está parada no centro) */
+.bet{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:6px;width:max-content;max-width:calc(100% - 16px);padding:8px 14px 10px;border-radius:12px;background:rgba(7,10,26,.9);border:2px solid #ffd23f;box-shadow:0 0 18px #ffd23f55;text-align:center;z-index:5;overflow:hidden}
+.bet.on{display:flex}
+.bet p{margin:0;font:400 15px/1.25 Audiowide,sans-serif;color:#fff}
+.bet p small{display:block;font:500 12px "Chakra Petch",sans-serif;opacity:.8}
+.bet .bb{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.bet button{min-width:46px;min-height:42px;padding:4px 14px;border-radius:10px;background:#141a33;border:2px solid #ffd23f;color:#ffd23f;font:400 20px Bangers,Impact,sans-serif;letter-spacing:.04em}
+.bet button:active{transform:translateY(2px);background:#ffd23f;color:#05060f}
+.bet .tm{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#ffd23f;transform-origin:left;animation:betT 5s linear forwards}
+@keyframes betT{to{transform:scaleX(0)}}
+@media (max-height:420px){.bet{bottom:4px;padding:5px 10px 7px;gap:4px}.bet p{font-size:13px}.bet p small{font-size:11px}.bet button{min-height:36px;min-width:40px;font-size:18px}}
+</style>
+<main class="stage">
+  <div class="tc l">
+    <button class="tb" data-k="p1u"><b>▲</b>SUBIR</button>
+    <button class="tb golpe" id="bGolpe" hidden><b>⏎</b>GOLPE</button>
+    <button class="tb" data-k="p1d"><b>▼</b>DESCER</button>
+  </div>
+  <div class="arena" id="arena">
+    <canvas id="cv" aria-label="Arena do Duelo de Phongs"></canvas>
+    <div id="betBox" class="bet" aria-live="polite"></div>
+
+  </div>
+  <div class="tc r">
+    <button class="tb" data-k="p2u"><b>▲</b>J2</button>
+    <button class="tb" data-k="p2d"><b>▼</b>J2</button>
+  </div>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;z-index:20;display:none;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:rgba(3,4,12,.84)}
+#menu{background:repeating-conic-gradient(from 0deg at 50% 50%,#05060f 0 5deg,#2a0f45 5deg 7deg,#05060f 7deg 11deg,#3a1260 11deg 12deg) fixed,#05060f}
+.ov.on{display:flex}
+.card{margin:auto;width:min(720px,100%);background:#0b0f22;background-image:radial-gradient(#ffffff14 1.2px,transparent 1.4px);background-size:10px 10px;border-left:6px solid #fff;border-right:6px solid #000;border-radius:4px;padding:clamp(14px,3vw,28px);box-shadow:0 18px 60px rgba(0,0,0,.7),0 0 0 1px #3a1d5c;text-align:center}
+.logo{margin:0;font:400 clamp(36px,7vw,64px)/1 Audiowide,sans-serif;color:#fff;text-shadow:0 0 18px var(--c),4px 4px 0 #2a0f45}
+.menace{display:block;font:400 clamp(16px,2.4vw,22px) Bangers,sans-serif;color:var(--p);letter-spacing:.2em;animation:tremble .2s infinite alternate}
+.logo span{color:var(--m);text-shadow:0 0 18px var(--m),4px 4px 0 #2a0f45}
+.sub{margin:4px 0 14px;opacity:.85;font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.lab{width:100%;font:400 13px Audiowide,sans-serif;opacity:.7;margin-bottom:-2px;letter-spacing:.04em}
+.opt{flex:1 1 120px;min-height:46px;padding:8px 12px;border-radius:12px;background:#141a33;border:1px solid #2a3150;font:400 15px Audiowide,sans-serif;color:#cfd6f5}
+.opt[aria-pressed=true]{background:var(--c);border:2px solid #fff;color:#05060f;box-shadow:0 0 18px #00e5ff99}
+[data-diff][aria-pressed=true],[data-duel=off][aria-pressed=true]{background:var(--p);color:#fff;box-shadow:0 0 18px #c026d399}
+.go{width:100%;min-height:56px;margin-top:12px;border-radius:14px;background:linear-gradient(90deg,#00b4d8,#7b5cd6,#c026d3,#ff4f9a);color:#fff;font:400 24px Audiowide,sans-serif;letter-spacing:.04em;border:2px solid #fff;box-shadow:0 0 24px #c026d388;text-shadow:0 2px 0 #0006}
+.go:active{transform:translateY(2px)}
+.row.free-only,.camp-only{display:none}body.m-1p .row.free-only{display:flex}body.m-camp .camp-only{display:block}
+.sel{flex:1 1 200px;min-height:46px;border-radius:12px;background:#141a33;border:1px solid #2a3150;color:#fff;font:400 15px Audiowide,sans-serif;padding:0 12px}
+.lnk{color:var(--c);text-decoration:underline;font-size:13px;padding:6px 4px}
+.help{margin:14px 0 0;font-size:13px;opacity:.75}
+.help kbd{font:700 12px "Chakra Petch",monospace;background:#141a33;border:1px solid #2a3150;border-radius:4px;padding:0 5px}
+.two-only{display:none}body.two .two-only{display:inline}body.two .one-only{display:none}
+@media (max-height:440px){.card{padding:10px 16px}.logo{font-size:34px}.sub{display:none}.row{margin:5px 0;flex-wrap:nowrap}.lab{width:130px;flex:none;margin:0;font-size:11px;text-align:left}.opt{min-height:38px;padding:4px 8px;font-size:12px}.go{min-height:42px;font-size:19px;margin-top:6px}.menace{display:none}.help{margin-top:6px;font-size:12px}}
+</style>
+<section class="ov on" id="menu" aria-label="Menu">
+  <div class="card">
+    <span class="menace" aria-hidden="true">ゴ ゴ ゴ ゴ</span><h1 class="logo">DUELO DE <span>PHONGS</span></h1>
+    <p class="sub">Rebata a bola para acelerar até velocidades absurdas! A cada pancada o tempo congela e a arena esquenta. Antes de cada ponto, aposte suas bolas: quem fizer o ponto leva as do outro.</p>
+    <div class="row" role="group" aria-label="Modo">
+      <span class="lab">Modo</span>
+      <button class="opt" data-mode="camp" aria-pressed="true">CAMPANHA</button>
+      <button class="opt" data-mode="1p" aria-pressed="false">DUELO LIVRE</button>
+      <button class="opt" data-mode="2p" aria-pressed="false">2 JOGADORES</button>
+    </div>
+    <p class="help camp-only"><span id="campTxt"></span> <button type="button" class="lnk" id="bReset">Recomeçar campanha</button></p>
+    <div class="row free-only" role="group" aria-label="Adversário">
+      <span class="lab">ADVERSÁRIO</span>
+      <select id="oppSel" class="sel" aria-label="Adversário"></select>
+    </div>
+    <div class="row free-only" id="diffRow" role="group" aria-label="Dificuldade">
+      <span class="lab">NÍVEL DA IA</span>
+      <button class="opt" data-diff="easy" aria-pressed="false">FÁCIL</button>
+      <button class="opt" data-diff="medium" aria-pressed="true">MÉDIO</button>
+      <button class="opt" data-diff="hard" aria-pressed="false">SUPREMO</button>
+    </div>
+    <button class="go" id="bStart">▶ INICIAR DUELO</button>
+    <p class="help"><span class="one-only">Você é o JoJo (esquerda): <kbd>W</kbd>/<kbd>S</kbd> ou <kbd>↑</kbd>/<kbd>↓</kbd>. Uma moeda decide quem começa. Antes de cada ponto, os dois apostam bolas ●: quem fizer o ponto leva as do outro, e quem ficar sem bolas é eliminado.</span><span class="two-only">J1 (esquerda): <kbd>W</kbd>/<kbd>S</kbd> · J2 (direita): <kbd>↑</kbd>/<kbd>↓</kbd>. Cada um começa com 3 bolas ●: apostem antes de cada ponto e eliminem as do outro.</span> No celular, use os botões laterais ou arraste o dedo na arena. <kbd>P</kbd> pausa. Na aposta, toque no número ou use as teclas <kbd>1</kbd> a <kbd>7</kbd>.</p>
+  </div>
+</section>
+
+<style>
+.manga{position:relative;margin:auto;width:min(880px,100%);background:var(--paper);color:#111;border:5px solid #111;border-radius:6px;padding:clamp(12px,2.6vw,24px);box-shadow:10px 10px 0 #000;overflow:hidden;
+  background-image:radial-gradient(#0002 1.2px,transparent 1.4px);background-size:7px 7px}
+.manga::before{content:"";position:absolute;inset:-40%;background:repeating-conic-gradient(from 0deg at 50% 50%,#0000 0 4deg,#0000000d 4deg 6deg);pointer-events:none}
+.manga.slam{animation:slam .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes slam{0%{transform:scale(1.5) rotate(-3deg);opacity:0}60%{transform:scale(.97) rotate(.6deg);opacity:1}100%{transform:none}}
+.go4{position:absolute;font-family:Bangers,Impact,sans-serif;font-size:clamp(26px,5vw,48px);color:#5b1a8a;-webkit-text-stroke:1.5px #fff;opacity:.7;animation:tremble .18s infinite alternate;pointer-events:none;z-index:0}
+@keyframes tremble{from{transform:translate(0,0) rotate(-4deg)}to{transform:translate(2px,-2px) rotate(3deg)}}
+.duo{position:relative;z-index:1;display:grid;grid-template-columns:clamp(110px,24vw,220px) minmax(0,1fr);gap:clamp(10px,2vw,22px);align-items:center}
+.duo.flip{grid-template-columns:minmax(0,1fr) clamp(110px,24vw,220px)}
+.duo.flip .por{order:2}
+.por{aspect-ratio:200/220;background:#111;border:4px solid #111;border-radius:4px;transform:skew(-3deg)}
+.por svg,.por img{width:100%;height:100%;display:block;object-fit:cover}
+.who{font-size:15px;font-weight:700;text-transform:none;margin:0}
+.stand{margin:0;font-size:clamp(26px,4.6vw,44px);line-height:1;color:#111}
+.fn{display:inline-block;margin:8px 0 4px;padding:2px 10px;background:#2a0f45;color:var(--y);font:700 clamp(18px,3vw,26px)/1.3 "Chakra Petch",monospace;transform:skew(-6deg)}
+.say{margin:6px 0;font-size:16px;line-height:1.4}
+.ex{margin:8px 0 0;padding:8px 10px;background:#eef8f1;border:2px solid #107c41;border-radius:6px;font:600 14px/1.4 "Chakra Petch",monospace;overflow-wrap:anywhere;color:#0b3a20}
+.ex small{display:block;font-family:"Chakra Petch",sans-serif;font-weight:500;color:#334}
+.cont{position:relative;z-index:1;display:block;margin:14px 0 0 auto;min-height:46px;padding:6px 22px;background:#2a0f45;color:#fff;border-radius:6px;font-family:Bangers,Impact,sans-serif;font-size:24px;letter-spacing:.04em}
+.cont:active{transform:translateY(2px)}
+@media (max-width:560px){.duo,.duo.flip{grid-template-columns:96px minmax(0,1fr)}.duo.flip .por{order:0}.say{font-size:15px}}
+@media (max-height:440px){.say{font-size:14px;margin:3px 0}.ex{font-size:13px;padding:5px 8px}.cont{margin-top:8px;min-height:40px;font-size:20px}.duo{grid-template-columns:100px minmax(0,1fr)}.duo.flip{grid-template-columns:minmax(0,1fr) 100px}}
+</style>
+
+
+<style>
+#vs{background:repeating-conic-gradient(from 0deg at 50% 50%,#05060f 0 5deg,#2a0f45 5deg 7deg,#05060f 7deg 11deg,#3a1260 11deg 12deg) fixed,#05060f;cursor:pointer}
+.vscard{margin:auto;width:min(860px,100%);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:clamp(8px,2vw,20px);text-align:center}
+.vscard.slam{animation:slam .45s cubic-bezier(.2,1.6,.4,1)}
+.vside img{width:min(230px,100%);aspect-ratio:200/220;border:4px solid #fff;box-shadow:8px 8px 0 #000;transform:skew(-4deg);background:#140a26}
+.vside.l{animation:inL .5s ease-out}.vside.r{animation:inR .5s ease-out}
+@keyframes inL{from{transform:translateX(-80px);opacity:0}}@keyframes inR{from{transform:translateX(80px);opacity:0}}
+.vside b{display:block;margin-top:10px;font:400 clamp(16px,2.6vw,26px)/1.1 Audiowide,sans-serif}
+.vside span{display:block;font:400 clamp(16px,2.4vw,24px) Bangers,Impact,sans-serif;letter-spacing:.04em;color:#ffd23f}
+.vsx{font:400 clamp(48px,9vw,96px)/1 Bangers,Impact,sans-serif;color:#ffd23f;text-shadow:4px 4px 0 #c026d3}
+#vsInfo{grid-column:1/-1;margin:4px 0 0;font-size:15px}
+.vsgo{grid-column:1/-1;margin:0;font-size:clamp(28px,5vw,46px);color:#fff;text-shadow:3px 3px 0 #c026d3}
+@media (max-height:440px){.vside img{width:min(130px,100%)}.vside b{margin-top:6px}#vsInfo{font-size:13px}}
+</style>
+<section class="ov" id="vs" aria-label="Confronto">
+  <div class="vscard" id="vsCard">
+    <div class="vside l"><img id="vsP1" alt=""><b style="color:#00e5ff">JoJo</b><span>『RELÂMPAGO AZUL』</span></div>
+    <div class="vsx">VS</div>
+    <div class="vside r"><img id="vsP2" alt=""><b id="vsName"></b><span id="vsStand"></span></div>
+    <p id="vsInfo"></p>
+    <p class="vsgo shout">É HORA DO DUELO!</p>
+  </div>
+</section>
+
+<style>
+.balloon{position:relative;background:#fff;color:#111;border:4px solid #111;border-radius:22px;padding:12px 16px;font-size:clamp(16px,2.4vw,20px);font-weight:700;line-height:1.3}
+.balloon::after{content:"";position:absolute;left:-18px;top:28px;border:12px solid transparent;border-right:16px solid #111}
+.duo.flip .balloon::after{left:auto;right:-18px;border-right-color:transparent;border-left:16px solid #111}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 0}
+.stat{background:#2a0f45;color:#fff;border-radius:6px;padding:6px 8px;text-align:center}
+.stat b{display:block;font-family:Bangers,Impact,sans-serif;font-weight:400;font-size:clamp(22px,3.4vw,30px);color:var(--y);line-height:1.1}
+.stat span{font-size:12px;opacity:.8}
+.obtn{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;position:relative;z-index:1}
+.obtn button{flex:1 1 180px;min-height:48px;border-radius:8px;font-family:Bangers,Impact,sans-serif;font-size:24px;letter-spacing:.04em;border:3px solid #111}
+#bAgain{background:linear-gradient(90deg,#00e5ff,#c026d3,#ff1a8c);color:#fff;text-shadow:0 2px 0 #0007}#bMenu{background:#fff;color:#111}
+@media (max-width:560px){.balloon::after{display:none}}
+.tbc{position:relative;z-index:1;display:flex;justify-content:flex-start;margin-top:12px}
+.tbc span{position:relative;display:inline-block;padding:6px 26px 6px 44px;background:#e9dcc0;color:#3b2a14;font:400 20px Bangers,Impact,sans-serif;letter-spacing:.12em;border:3px solid #3b2a14;border-radius:0 30px 30px 0;clip-path:polygon(24px 0,100% 0,100% 100%,24px 100%,0 50%);animation:tbc .6s ease-out}
+.tbc span::before{content:"";position:absolute;left:4px;top:50%;width:14px;height:3px;background:#3b2a14;transform:translateY(-50%)}
+@keyframes tbc{from{transform:translateX(-60px);opacity:0}to{transform:none;opacity:1}}
+@media (max-height:440px){.stats{margin-top:6px}.obtn{margin-top:6px}.obtn button{min-height:42px;font-size:20px}}
+</style>
+<section class="ov" id="over" aria-label="Fim de jogo">
+  <div class="manga" id="overCard">
+    <span class="go4" style="top:6px;right:14px">ゴゴゴゴ</span>
+    <div class="duo" id="overDuo">
+      <div class="por"><img id="overPor" alt=""></div>
+      <div>
+        <h2 class="stand shout" id="overTitle">VITÓRIA!</h2>
+        <p class="who" id="overWho" style="margin-bottom:8px"></p>
+        <div class="balloon" id="overTaunt"></div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="oScore">●●● × ○○○</b><span>Bolas</span></div>
+      <div class="stat"><b id="oPts">0</b><span>Pontos (PTS)</span></div>
+      <div class="stat"><b id="oSpd">1.0x</b><span>Velocidade máxima</span></div>
+    </div>
+    <div class="tbc" aria-hidden="true"><span>CONTINUA</span></div>
+    <div class="obtn"><button id="bAgain">REVANCHE ÉPICA</button><button id="bMenu">MENU PRINCIPAL</button></div>
+  </div>
+</section>
+
+<style>
+#pause .card{text-align:center;width:min(420px,100%)}
+#pause h2{margin:0 0 10px;font:400 40px Audiowide,sans-serif;color:var(--y);text-shadow:0 0 16px #ffd23f88}
+#pause .row{justify-content:center}
+#rotate{z-index:40;text-align:center;background:var(--bg)}
+#rotate .card{width:min(340px,100%)}
+#rotate svg{width:110px;height:110px;stroke:#00e5ff;animation:rot 2.2s ease-in-out infinite}
+@keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (max-width:767px) and (orientation:portrait){#rotate{display:flex}}
+</style>
+<section class="ov" id="pause" aria-label="Pausa">
+  <div class="card">
+    <h2>PAUSADO</h2>
+    <div class="row"><button class="opt" id="bResume">Continuar</button><button class="opt" id="bQuit">Menu principal</button></div>
+  </div>
+</section>
+<section class="ov" id="cards" aria-label="Cartas">
+  <div class="card">
+    <h2 id="cTitle">ESCOLHA UMA CARTA</h2>
+    <span class="sub" id="cSub"></span>
+    <div class="cgrid" id="cGrid"></div>
+    <button class="go" id="cGo">▶ DUELAR</button>
+  </div>
+</section>
+<section class="ov" id="rotate" aria-label="Gire o celular">
+  <div class="card">
+    <svg viewBox="0 0 100 100" fill="none" stroke="#21f37a" stroke-width="5"><rect x="30" y="12" width="40" height="76" rx="8"/><circle cx="50" cy="78" r="3" fill="#21f37a"/></svg>
+    <h2 class="shout" style="font-size:34px;margin:8px 0;color:#ffd23f">GIRE O CELULAR</h2>
+    <p style="margin:0">O Duelo de Phongs é jogado na horizontal: a arena fica larga e os controles ficam nas laterais.</p>
+  </div>
+</section>
+
+
+
+<script>
+{
+const $ = id => document.getElementById(id);
+
+/* ======================= CONTEÚDO ======================= */
+// bolas (vidas): cada duelista começa com START_BALLS. Antes de cada ponto os dois apostam a mesma
+// quantidade (de 1 até as bolas de quem tem menos); quem faz o ponto leva as bolas apostadas pelo outro.
+// Quem fica sem bolas é eliminado. Na campanha, o JoJo leva as bolas que tem para o próximo duelo (até MAX_BALLS).
+const START_BALLS = 3, MAX_BALLS = 7, MAX_SPEED_MULTIPLIER = 6.5;
+const TIERS = [3, 4.5, 6], TIER_COLS = ['#ff9f1a', '#ff1a8c', '#ffffff'];
+const KATA_SFX = ['ドン!', 'バーン!', 'ドゴォ!', 'ズキュウウン!', 'ドドド!', 'ガオン!', 'ボゴォ!'];
+// paletas de quadro de impacto que trocam a cada pancada, como as cores que mudam nas cenas dramáticas de anime
+const IMPACT_PALS = [
+  { bg: 'rgba(8,0,24,.86)', ray: null, ink: '#ffffff' },
+  { bg: 'rgba(30,0,60,.9)', ray: '#c026d3', ink: '#ffffff' },
+  { bg: 'rgba(255,210,63,.92)', ray: '#c026d3', ink: '#05060f' },
+  { bg: 'rgba(0,229,255,.9)', ray: '#ff1a8c', ink: '#05060f' },
+  { bg: 'rgba(255,26,140,.9)', ray: '#ffd23f', ink: '#05060f' },
+  { bg: 'rgba(61,255,176,.9)', ray: '#2a0f45', ink: '#05060f' },
+  { bg: 'rgba(42,15,69,.92)', ray: '#3dffb0', ink: '#ffffff' }
+];
+const NEON_PALETTE = ['#ffd23f', '#00e5ff', '#ff1a8c', '#c026d3', '#ff9f1a', '#3dffb0', '#ffffff'];
+const CHARS = { p1: null, p2: null };
+const JOJO = {
+  id: 'jojo', name: 'JoJo', stand: '『RELÂMPAGO AZUL』', col: '#00e5ff', rush: 'オラオラオラ!!',
+  look: { skin: '#b07850', hair: '#2a1a12', style: 'messy', streak: '#00e5ff', eye: '#6a4020', mouth: 'flat', outfit: '#141a3a', trim: '#3dffb0', acc: ['freckles'] }
+};
+// adversários da campanha, em ordem; cada um com Phong (poder), recarga em segundos (cd), estilo de aposta, IA e falas
+const ROSTER = [
+  { id: 'max', name: 'Max', stand: '『ACELERA』', col: '#3dffb0', power: 'soma', cd: 8, add: 0.5, bet: 'mid',
+    desc: 'Na rebatida dele, a bola dá um pico de velocidade.', rush: 'MAIS! MAIS! MAIS!',
+    ai: { speed: 300, dead: 20, start: 0.52, err: 42 },
+    look: { skin: '#6b4428', hair: '#140c0a', style: 'afro', eye: '#3a2414', mouth: 'grin', brow: 'up', outfit: '#141a3a', trim: '#3dffb0', band: '#3dffb0', acc: ['glassesRound'] },
+    taunts: ['Somou ponto, somou vitória!', 'Viu? É só ir acelerando!'], lose: 'Ei, essa não estava na conta!' },
+  { id: 'capita', name: 'Capitã', stand: '『ACELERA TOTAL』', col: '#21f37a', power: 'soma', cd: 8, add: 0.8, bet: 'mid',
+    desc: 'Na rebatida dela, um pico de velocidade ainda maior.', rush: 'VELOCIDADE TOTAL!!',
+    ai: { speed: 340, dead: 16, start: 0.46, err: 36 },
+    look: { skin: '#f0c49c', hair: '#0d5a4a', style: 'bob', eye: '#1f8a55', mouth: 'flat', outfit: '#107c41', trim: '#21f37a', band: '#21f37a', acc: [] },
+    taunts: ['Volte quando aguentar a minha velocidade, novato.', 'Ainda falta muito para você chegar no meu nível.'], lose: 'Hmph. Você tem potencial, JoJo.' },
+  { id: 'yago', name: 'Yago', stand: '『BOLA DUPLA』', col: '#ffffff', power: 'se', cd: 10, bet: 'random',
+    desc: 'No meio do campo a bola se divide em duas. Só uma é real.', rush: 'VERDADEIRO! FALSO!',
+    ai: { speed: 370, dead: 14, start: 0.42, err: 30 },
+    look: { skin: '#e8c4a8', hair: '#f4f4f8', hair2: '#14141c', style: 'split', eye: ['#00e5ff', '#ff1a8c'], mouth: 'smirk', outfit: '#141a3a', trim: '#00e5ff', acc: [] },
+    taunts: ['VERDADEIRO: você perdeu. FALSO: você teve chance.', 'Escolheu a bola errada.'], lose: 'Impossível... as duas respostas eram falsas?!' },
+  { id: 'rei', name: 'Rei', stand: '『CURVA』', col: '#00e5ff', power: 'procv', cd: 10, bet: 'mid',
+    desc: 'A bola faz uma curva até a linha onde você não está.', rush: 'PROCURA! ACHA! ACERTA!',
+    ai: { speed: 400, dead: 12, start: 0.38, err: 28 },
+    look: { skin: '#f1d6a8', hair: '#0b0b12', style: 'undercut', eye: '#3a2a1a', mouth: 'flat', outfit: '#141a3a', trim: '#00e5ff', acc: ['glassesRect'] },
+    taunts: ['Te achei antes de você piscar.', 'Curva exata. Resultado: derrota.'], lose: 'Minha curva... não encontrou saída.' },
+  { id: 'kenny', name: 'Kenny', stand: '『CONTAGEM』', col: '#ffd23f', power: 'contse', cd: 0, bet: 'low',
+    desc: 'Conta cada ponto que você perde. Sua raquete encolhe a cada erro.', rush: 'UM! DOIS! TRÊS!',
+    ai: { speed: 420, dead: 12, start: 0.36, err: 26 },
+    look: { skin: '#b58260', hair: '#5a3a1e', style: 'neat', eye: '#3a2a1a', mouth: 'flat', brow: 'up', outfit: '#141a3a', trim: '#00e5ff', acc: ['headphones'] },
+    taunts: ['Contei seus erros. Exatamente como previ.', 'Contei: um erro seu, um ponto meu.'], lose: 'Meus números... estavam errados?' },
+  { id: 'barao', name: 'Barão', stand: '『REPETIÇÃO』', col: '#ff1a8c', power: 'macro', cd: 10, bet: 'mid',
+    desc: 'Grava a jogada e a repete: a bola volta para ele e sai de novo.', rush: 'GRAVAR! REPETIR!',
+    ai: { speed: 450, dead: 10, start: 0.32, err: 24 },
+    look: { skin: '#ead8cc', hair: '#c9c6d8', style: 'slick', eye: '#ff2a55', mouth: 'smirk', outfit: '#2a0f1e', trim: '#ff1a8c', collar: '#5c1235', acc: ['monocle'] },
+    taunts: ['Você travou antes da minha jogada terminar.', 'Gravei seus movimentos. Repeti. Venci.'], lose: 'Minha gravação... corrompida?!' },
+  { id: 'pegaso', name: 'Pégaso', stand: '『BOLA FANTASMA』', col: '#9b7bff', power: 'seerro', cd: 10, bet: 'mid',
+    desc: 'A bola some no meio do caminho.', rush: 'OCULTAR! OCULTAR!',
+    ai: { speed: 480, dead: 10, start: 0.28, err: 22 },
+    look: { skin: '#f0d6c8', hair: '#1a2a6a', style: 'wavy', eye: '#7b5cd6', mouth: 'smirk', outfit: '#e8e8f0', shirt: '#c026d3', trim: '#ff1a8c', acc: ['eyepatch'] },
+    taunts: ['Você nem viu a bola. Assim como não vê seus erros.', 'Bola escondida é bola que vence.'], lose: 'Meu olho... não previu isso.' },
+  { id: 'joel', name: 'Joel', stand: '『ROLETA』', col: '#ff9f1a', power: 'aleatorio', cd: 10, bet: 'random',
+    desc: 'Cada quique na parede sorteia um novo ângulo.', rush: 'GIRA! GIRA! GIRA!',
+    ai: { speed: 500, dead: 10, start: 0.25, err: 20 },
+    look: { skin: '#a8724a', hair: '#111111', style: 'slick', eye: '#3a2414', mouth: 'grin', outfit: '#141a3a', trim: '#ff1a8c', band: '#e02040', acc: ['bandana', 'dice'] },
+    taunts: ['A sorte tá do meu lado, parceiro!', 'Gira a roleta aí, quem sabe muda.'], lose: 'Dado viciado! Exijo revanche!' },
+  { id: 'kaio', name: 'Kaio', stand: '『CAMUFLAGEM』', col: '#ff1a8c', power: 'formatacao', cd: 9, bet: 'high',
+    desc: 'O campo troca de cor e a sua raquete se camufla no fundo.', rush: 'CAMUFLAR! REPROVAR!',
+    ai: { speed: 540, dead: 8, start: 0.2, err: 16 },
+    look: { skin: '#f0dcd0', hair: '#0c0c14', style: 'side', streak: '#ff1a8c', eye: '#ffc23a', mouth: 'smirk', outfit: '#141a3a', coat: '#0a0a12', trim: '#ff1a8c', acc: [] },
+    taunts: ['Você é só mais um nome na minha lista.', 'Marcado em vermelho: reprovado.'], lose: 'Isso não muda nada. Meu pai vai te esmagar.' },
+  { id: 'dio', name: 'Dio', stand: '『TEMPO PARADO』', col: '#ffc23a', power: 'zaplanilha', cd: 12, bet: 'high',
+    desc: 'Para o tempo e devolve a bola mais rápida. Com 1 bola, usa os poderes de todos.', rush: 'ムダムダムダ!!',
+    ai: { speed: 590, dead: 6, start: 0.15, err: 12 },
+    look: { skin: '#ecd8c8', hair: '#0c0c10', style: 'longtied', grey: '#9a9aa8', eye: '#ffc23a', mouth: 'smirk', outfit: '#5c1235', coat: '#eef0f6', shirt: '#ffffff', trim: '#ffc23a', acc: ['goatee'] },
+    taunts: ['O tempo parou. E o seu acabou, JoJo.', 'Você achou que poderia vencer o Professor?!'], lose: 'Impossível! EU sou o primeiro do ranking!!' }
+];
+const POWERS_ALL = ['soma', 'se', 'procv', 'contse', 'macro', 'seerro', 'aleatorio', 'formatacao'];
+// nome do Phong de cada poder, para os textos
+const PNAME = { soma: 'ACELERA', se: 'BOLA DUPLA', procv: 'CURVA', contse: 'CONTAGEM', macro: 'REPETIÇÃO', seerro: 'BOLA FANTASMA', aleatorio: 'ROLETA', formatacao: 'CAMUFLAGEM', zaplanilha: 'TEMPO PARADO' };
+
+/* ======================= RETRATOS PROVISÓRIOS ======================= */
+// desenhados pelo jogo a partir da ficha; serão trocados pelas artes finais
+const PORT = {}, PURL = {};
+function shadeHex(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  return 'rgb(' + Math.round((n >> 16 & 255) * f) + ',' + Math.round((n >> 8 & 255) * f) + ',' + Math.round((n & 255) * f) + ')';
+}
+function makePortrait(L) {
+  const c = document.createElement('canvas'); c.width = 400; c.height = 440;
+  const g = c.getContext('2d'); g.scale(2, 2);
+  const sk = L.skin, sd = shadeHex(L.skin, 0.78), has = a => L.acc.includes(a);
+  // fundo com retícula
+  g.fillStyle = '#140a26'; g.fillRect(0, 0, 200, 220);
+  g.fillStyle = hexA(L.trim, 0.25);
+  for (let y = 4; y < 220; y += 8) for (let x = 4; x < 200; x += 8) {
+    const r = 2.8 * (1 - Math.hypot(x - 100, y - 90) / 140);
+    if (r > 0.35) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  }
+  // cabelo de trás
+  if (['bob', 'wavy', 'longtied'].includes(L.style)) {
+    g.fillStyle = L.hair; g.beginPath(); g.moveTo(50, 70); g.bezierCurveTo(46, 18, 154, 18, 150, 70); g.lineTo(156, 138); g.lineTo(44, 138); g.closePath(); g.fill();
+  }
+  if (L.style === 'split') { g.fillStyle = L.hair; g.fillRect(46, 40, 54, 96); g.fillStyle = L.hair2; g.fillRect(100, 40, 54, 96); }
+  if (L.style === 'afro') { g.fillStyle = L.hair; [[68, 42, 30], [100, 30, 34], [132, 42, 30], [56, 72, 22], [144, 72, 22]].forEach(p => { g.beginPath(); g.arc(p[0], p[1], p[2], 0, 7); g.fill(); }); }
+  // corpo
+  if (L.collar) { g.fillStyle = L.collar; g.beginPath(); g.moveTo(34, 176); g.lineTo(58, 112); g.lineTo(88, 150); g.closePath(); g.fill(); g.beginPath(); g.moveTo(166, 176); g.lineTo(142, 112); g.lineTo(112, 150); g.closePath(); g.fill(); }
+  g.fillStyle = L.outfit; g.beginPath(); g.moveTo(8, 220); g.bezierCurveTo(14, 172, 48, 154, 100, 152); g.bezierCurveTo(152, 154, 186, 172, 192, 220); g.closePath(); g.fill();
+  if (L.coat) {
+    g.fillStyle = L.coat;
+    g.beginPath(); g.moveTo(8, 220); g.bezierCurveTo(14, 172, 48, 154, 80, 152); g.lineTo(96, 220); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(192, 220); g.bezierCurveTo(186, 172, 152, 154, 120, 152); g.lineTo(104, 220); g.closePath(); g.fill();
+  }
+  g.fillStyle = L.shirt || '#eef1ff'; g.beginPath(); g.moveTo(84, 154); g.lineTo(100, 194); g.lineTo(116, 154); g.closePath(); g.fill();
+  g.strokeStyle = L.trim; g.lineWidth = 4; g.beginPath(); g.moveTo(74, 158); g.lineTo(100, 206); g.lineTo(126, 158); g.stroke();
+  g.fillStyle = L.trim; g.fillRect(132, 182, 12, 12);
+  // pescoço e cabeça
+  g.fillStyle = sd; g.fillRect(86, 124, 28, 34);
+  g.fillStyle = sk;
+  g.beginPath(); g.ellipse(57, 100, 6, 11, 0, 0, 7); g.fill();
+  g.beginPath(); g.ellipse(143, 100, 6, 11, 0, 0, 7); g.fill();
+  g.beginPath(); g.moveTo(58, 72); g.bezierCurveTo(58, 34, 78, 22, 100, 22); g.bezierCurveTo(122, 22, 142, 34, 142, 72); g.lineTo(142, 98);
+  g.bezierCurveTo(142, 124, 122, 144, 100, 148); g.bezierCurveTo(78, 144, 58, 124, 58, 98); g.closePath(); g.fill();
+  g.fillStyle = sd; g.beginPath(); g.moveTo(142, 90); g.bezierCurveTo(140, 126, 122, 144, 100, 148); g.bezierCurveTo(120, 134, 132, 118, 134, 92); g.closePath(); g.fill();
+  g.strokeStyle = sd; g.lineWidth = 1.5;
+  for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(124 + i * 5, 112); g.lineTo(118 + i * 5, 124); g.stroke(); }
+  // olhos
+  const ec = Array.isArray(L.eye) ? L.eye : [L.eye, L.eye];
+  [-1, 1].forEach((s, i) => {
+    const ex = 100 + s * 21, ey = 98;
+    g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(ex - s * 13, ey); g.quadraticCurveTo(ex, ey - 9, ex + s * 13, ey - 2); g.quadraticCurveTo(ex, ey + 6, ex - s * 13, ey); g.fill();
+    g.fillStyle = ec[i]; g.beginPath(); g.arc(ex - s, ey - 1, 5, 0, 7); g.fill();
+    g.fillStyle = '#000'; g.beginPath(); g.arc(ex - s, ey - 1, 2.2, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(ex - s + 1.6, ey - 3, 1.2, 0, 7); g.fill();
+    g.strokeStyle = '#120a10'; g.lineWidth = 3; g.beginPath(); g.moveTo(ex - s * 14, ey + 1); g.quadraticCurveTo(ex, ey - 10, ex + s * 14, ey - 3); g.stroke();
+    g.strokeStyle = shadeHex(L.hair, 0.6); g.lineWidth = 5; g.lineCap = 'round';
+    g.beginPath();
+    if (L.brow === 'up') { g.moveTo(100 + s * 9, 80); g.lineTo(100 + s * 34, 84); } else { g.moveTo(100 + s * 9, 87); g.lineTo(100 + s * 34, 80); }
+    g.stroke();
+  });
+  // nariz e boca
+  g.strokeStyle = shadeHex(L.skin, 0.6); g.lineWidth = 2.5; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(101, 101); g.lineTo(97, 117); g.lineTo(104, 118); g.stroke();
+  g.strokeStyle = '#5a2a20'; g.lineWidth = 3;
+  if (L.mouth === 'grin') {
+    g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(84, 128); g.quadraticCurveTo(100, 144, 116, 128); g.closePath(); g.fill(); g.stroke();
+  } else if (L.mouth === 'smirk') { g.beginPath(); g.moveTo(88, 132); g.quadraticCurveTo(102, 136, 115, 126); g.stroke(); }
+  else { g.beginPath(); g.moveTo(89, 132); g.lineTo(111, 132); g.stroke(); }
+  if (has('freckles')) { g.fillStyle = shadeHex(L.skin, 0.6); [[80, 110], [85, 113], [76, 114], [120, 110], [115, 113], [124, 114]].forEach(p => { g.beginPath(); g.arc(p[0], p[1], 1.3, 0, 7); g.fill(); }); }
+  if (has('goatee')) { g.fillStyle = L.hair; g.beginPath(); g.moveTo(90, 137); g.quadraticCurveTo(100, 154, 110, 137); g.quadraticCurveTo(100, 143, 90, 137); g.fill(); }
+  // cabelo da frente
+  g.fillStyle = L.hair;
+  const poly = pts => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => g.lineTo(p[0], p[1])); g.closePath(); g.fill(); };
+  if (L.style === 'messy') {
+    g.beginPath(); g.moveTo(52, 82); g.bezierCurveTo(44, 12, 156, 12, 148, 82);
+    [[140, 58], [132, 76], [122, 54], [112, 72], [102, 52], [92, 74], [82, 54], [72, 74], [64, 56]].forEach(p => g.lineTo(p[0], p[1]));
+    g.closePath(); g.fill();
+    poly([[64, 30], [52, 6], [82, 20]]); poly([[96, 20], [100, 0], [114, 20]]); poly([[126, 24], [150, 8], [140, 40]]);
+    g.fillStyle = L.streak; poly([[102, 52], [112, 72], [108, 30]]);
+  } else if (L.style === 'afro') {
+    g.beginPath(); g.moveTo(56, 74); g.bezierCurveTo(58, 30, 142, 30, 144, 74); g.bezierCurveTo(128, 58, 72, 58, 56, 74); g.fill();
+    g.fillStyle = L.band; g.beginPath(); g.moveTo(56, 66); g.bezierCurveTo(80, 52, 120, 52, 144, 66); g.lineTo(144, 76); g.bezierCurveTo(120, 62, 80, 62, 56, 76); g.closePath(); g.fill();
+  } else if (L.style === 'bob') {
+    g.beginPath(); g.moveTo(50, 124); g.lineTo(54, 60); g.bezierCurveTo(54, 14, 146, 14, 146, 60); g.lineTo(150, 124); g.lineTo(140, 114); g.lineTo(138, 74);
+    g.bezierCurveTo(120, 62, 80, 62, 62, 74); g.lineTo(60, 114); g.closePath(); g.fill();
+    g.fillStyle = '#0a2a1a'; g.beginPath(); g.moveTo(54, 60); g.bezierCurveTo(80, 50, 120, 50, 146, 60); g.lineTo(146, 72); g.bezierCurveTo(120, 62, 80, 62, 54, 72); g.closePath(); g.fill();
+    g.strokeStyle = L.band; g.lineWidth = 2; g.stroke();
+    g.beginPath(); for (let x = 64; x < 140; x += 10) { g.moveTo(x, 56); g.lineTo(x, 68); } g.stroke();
+  } else if (L.style === 'split') {
+    g.beginPath(); g.moveTo(100, 20); g.bezierCurveTo(62, 18, 50, 40, 50, 80); g.lineTo(48, 132); g.lineTo(60, 128); g.lineTo(62, 76); g.bezierCurveTo(74, 64, 88, 62, 100, 62); g.closePath(); g.fill();
+    g.fillStyle = L.hair2; g.beginPath(); g.moveTo(100, 20); g.bezierCurveTo(138, 18, 150, 40, 150, 80); g.lineTo(152, 132); g.lineTo(140, 128); g.lineTo(138, 76); g.bezierCurveTo(126, 64, 112, 62, 100, 62); g.closePath(); g.fill();
+  } else if (L.style === 'undercut') {
+    g.fillStyle = shadeHex(L.skin, 0.55); g.beginPath(); g.ellipse(64, 68, 8, 18, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(136, 68, 8, 18, 0, 0, 7); g.fill();
+    g.fillStyle = L.hair; g.beginPath(); g.moveTo(64, 66); g.lineTo(62, 28); g.bezierCurveTo(72, 2, 128, 2, 138, 28); g.lineTo(136, 66); g.bezierCurveTo(118, 54, 82, 54, 64, 66); g.fill();
+  } else if (L.style === 'neat') {
+    g.beginPath(); g.moveTo(56, 84); g.bezierCurveTo(48, 14, 152, 14, 144, 84); g.lineTo(140, 66); g.bezierCurveTo(120, 52, 96, 54, 84, 62); g.bezierCurveTo(72, 68, 62, 72, 56, 84); g.fill();
+    g.strokeStyle = shadeHex(L.hair, 1.5); g.lineWidth = 2; g.beginPath(); g.moveTo(84, 26); g.quadraticCurveTo(82, 44, 86, 60); g.stroke();
+  } else if (L.style === 'slick' || L.style === 'longtied') {
+    g.beginPath(); g.moveTo(58, 78); g.bezierCurveTo(50, 18, 150, 18, 142, 78); g.bezierCurveTo(128, 50, 72, 50, 58, 78); g.fill();
+    g.strokeStyle = shadeHex(L.hair === '#111111' ? '#555555' : L.hair, L.hair === '#111111' ? 1 : 1.25); g.lineWidth = 1.5;
+    for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(72 + i * 16, 54 - (i % 2) * 2); g.quadraticCurveTo(80 + i * 16, 36, 96 + i * 10, 26); g.stroke(); }
+    if (L.grey) { g.fillStyle = L.grey; g.beginPath(); g.ellipse(60, 76, 5, 13, 0.2, 0, 7); g.fill(); g.beginPath(); g.ellipse(140, 76, 5, 13, -0.2, 0, 7); g.fill(); }
+  } else if (L.style === 'wavy') {
+    g.beginPath(); g.moveTo(54, 82); g.bezierCurveTo(46, 12, 154, 12, 148, 82); g.bezierCurveTo(130, 56, 76, 52, 54, 82); g.fill();
+    g.beginPath(); g.moveTo(148, 64); g.bezierCurveTo(152, 104, 134, 124, 112, 120); g.bezierCurveTo(126, 106, 128, 86, 104, 62); g.closePath(); g.fill();
+  } else if (L.style === 'side') {
+    g.beginPath(); g.moveTo(56, 86); g.bezierCurveTo(46, 12, 154, 12, 146, 80); g.lineTo(140, 62); g.bezierCurveTo(116, 66, 86, 76, 58, 96); g.closePath(); g.fill();
+    g.strokeStyle = L.streak; g.lineWidth = 4; g.beginPath(); g.moveTo(128, 28); g.bezierCurveTo(116, 50, 96, 66, 70, 82); g.stroke();
+  }
+  // acessórios
+  if (has('glassesRound') || has('glassesRect')) {
+    g.strokeStyle = '#111'; g.lineWidth = 3; g.fillStyle = 'rgba(255,255,255,.14)';
+    [-1, 1].forEach(s => { g.beginPath(); if (has('glassesRound')) g.arc(100 + s * 21, 97, 14, 0, 7); else g.rect(100 + s * 21 - 16, 89, 32, 16); g.fill(); g.stroke(); });
+    g.beginPath(); g.moveTo(93, 95); g.lineTo(107, 95); g.stroke();
+  }
+  if (has('monocle')) {
+    g.strokeStyle = '#ffd23f'; g.lineWidth = 3; g.beginPath(); g.arc(121, 97, 15, 0, 7); g.stroke();
+    g.lineWidth = 1.5; g.beginPath(); g.moveTo(134, 104); g.quadraticCurveTo(150, 126, 140, 156); g.stroke();
+  }
+  if (has('eyepatch')) {
+    g.strokeStyle = '#111'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(58, 84); g.lineTo(142, 76); g.stroke();
+    g.fillStyle = '#111'; g.beginPath(); g.ellipse(79, 98, 15, 12, 0, 0, 7); g.fill();
+    g.fillStyle = '#ffd23f'; poly([[79, 91], [86, 104], [72, 104]]);
+  }
+  if (has('bandana')) {
+    g.fillStyle = L.band; g.beginPath(); g.moveTo(56, 70); g.bezierCurveTo(80, 56, 120, 56, 144, 70); g.lineTo(144, 82); g.bezierCurveTo(120, 68, 80, 68, 56, 82); g.closePath(); g.fill();
+    poly([[144, 72], [162, 64], [158, 84]]);
+  }
+  if (has('dice')) { [[57, 118], [143, 118]].forEach(p => { g.fillStyle = '#fff'; g.fillRect(p[0] - 4, p[1], 8, 8); g.fillStyle = '#111'; g.fillRect(p[0] - 1, p[1] + 3, 2, 2); }); }
+  if (has('headphones')) {
+    g.strokeStyle = '#222'; g.lineWidth = 6; g.beginPath(); g.moveTo(62, 146); g.quadraticCurveTo(100, 176, 138, 146); g.stroke();
+    g.fillStyle = '#333'; g.beginPath(); g.ellipse(62, 146, 10, 13, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(138, 146, 10, 13, 0, 0, 7); g.fill();
+    g.fillStyle = '#ffd23f'; g.fillRect(58, 142, 8, 8); g.fillRect(134, 142, 8, 8);
+  }
+  return c;
+}
+function purl(id) { if (!PURL[id]) { try { PURL[id] = PORT[id].toDataURL('image/png'); } catch (e) { PURL[id] = ''; } } return PURL[id]; }
+function buildPortraits() {
+  PORT.jojo = makePortrait(JOJO.look);
+  ROSTER.forEach(r => { PORT[r.id] = makePortrait(r.look); });
+}
+
+CHARS.p1 = JOJO; CHARS.p2 = ROSTER[5];
+const JOTARO_WIN_TAUNTS = [
+  'Te encontrei de primeira.',
+  'Peguei leve. Usei só metade da minha força.',
+  'Sua defesa tinha mais buraco que rede de pesca.',
+  'Volte quando aguentar a velocidade de verdade.',
+  'Isso não foi um duelo, foi um aquecimento.'
+];
+// fala de quem perde o ponto, na explosão
+const LOSE_LINES = ['NOOOOOO...', 'MALDIÇÃO!', 'ISSO... NÃO...'];
+
+/* ======================= ÁUDIO ======================= */
+const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+const MENU_CHORDS = [[50, 53, 57, 60, 64], [46, 50, 53, 57], [43, 46, 50, 53], [45, 50, 52, 55]];
+const MENU_MEL = [69,0,0,65,0,0,64,0, 62,0,0,0,0,0,0,0, 70,0,0,69,0,0,65,0, 67,0,0,0,64,0,0,0];
+const BAT_ROOTS = [47, 43, 45, 42];
+const BAT_BASS = [0, 0, 12, 0, 0, 12, 0, 7];
+const BAT_RIFF = [
+  [71,0,74,0,78,0,76,74, 0,71,0,0,74,76,0,0],
+  [79,0,78,0,76,0,74,0, 71,0,74,0,76,0,0,0],
+  [76,0,73,0,76,0,81,0, 79,78,76,0,73,0,0,0],
+  [78,0,0,76,78,0,81,0, 78,0,76,0,73,0,71,0]
+];
+class SoundEngine {
+  constructor() { this.ctx = null; this.muted = false; this.track = null; this.want = null; this.step = 0; this.next = 0; }
+  unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try { this.ctx = new AC(); } catch (e) { return; }
+      const c = this.ctx;
+      this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.8; this.master.connect(c.destination);
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200; lp.connect(this.master);
+      this.music = c.createGain(); this.music.gain.value = 0.5; this.music.connect(lp);
+      this.sfx = c.createGain(); this.sfx.gain.value = 0.7; this.sfx.connect(this.master);
+      const len = Math.floor(c.sampleRate * 0.5);
+      this.noise = c.createBuffer(1, len, c.sampleRate);
+      const d = this.noise.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      setInterval(() => this.tick(), 25);
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    if (this.want && this.track !== this.want) this.play(this.want);
+  }
+  play(name) {
+    this.want = name;
+    if (!this.ctx || this.track === name) return;
+    this.track = name; this.step = 0; this.next = this.ctx.currentTime + 0.08;
+  }
+  setMuted(m) { this.muted = m; if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.03); }
+  tick() {
+    const c = this.ctx;
+    if (!c || !this.track || c.state !== 'running') return;
+    const dur = this.track === 'battle' ? 0.105 : 0.34;
+    if (this.next < c.currentTime - 0.2) this.next = c.currentTime + 0.02;
+    while (this.next < c.currentTime + 0.15) {
+      if (this.track === 'battle') this.battleStep(this.step, this.next); else this.menuStep(this.step, this.next);
+      this.step++; this.next += dur;
+    }
+  }
+  tone(f, t, d, type, g, dest, f2, at) {
+    const c = this.ctx, o = c.createOscillator(), a = c.createGain();
+    at = at || 0.008;
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+    a.gain.setValueAtTime(0.0001, t);
+    a.gain.exponentialRampToValueAtTime(g, t + at);
+    a.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(a); a.connect(dest || this.sfx);
+    o.start(t); o.stop(t + d + 0.03);
+  }
+  hiss(t, d, g, hp, dest) {
+    const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), a = c.createGain();
+    s.buffer = this.noise; f.type = 'highpass'; f.frequency.value = hp;
+    a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    s.connect(f); f.connect(a); a.connect(dest || this.sfx);
+    s.start(t); s.stop(t + d + 0.03);
+  }
+  menuStep(s, t) {
+    const i = s % 32;
+    if (i % 8 === 0) MENU_CHORDS[i / 8].forEach(m => this.tone(mf(m), t, 2.9, 'sine', 0.045, this.music, 0, 0.5));
+    const n = MENU_MEL[i];
+    if (n) this.tone(mf(n), t, 0.95, 'triangle', 0.08, this.music, 0, 0.03);
+  }
+  battleStep(s, t) {
+    const i = s % 64, bar = i >> 4, j = i % 16;
+    if (j % 4 === 0) this.tone(150, t, 0.16, 'sine', 0.55, this.music, 40, 0.004);
+    if (j % 8 === 4) { this.hiss(t, 0.14, 0.22, 1200, this.music); this.tone(190, t, 0.09, 'triangle', 0.12, this.music); }
+    this.hiss(t, j % 4 === 2 ? 0.09 : 0.03, j % 2 ? 0.035 : 0.06, 7000, this.music);
+    if (j % 2 === 0) this.tone(mf(BAT_ROOTS[bar] + BAT_BASS[j / 2]), t, 0.1, 'sawtooth', 0.09, this.music);
+    const n = BAT_RIFF[bar][j];
+    if (n) { this.tone(mf(n), t, 0.17, 'sawtooth', 0.04, this.music); this.tone(mf(n - 12), t, 0.17, 'square', 0.025, this.music); }
+  }
+  now() { return this.ctx && this.ctx.state === 'running' ? this.ctx.currentTime : -1; }
+  hit(m) { const t = this.now(); if (t < 0) return; this.tone(260 + m * 110, t, 0.08, 'square', 0.12); if (m >= 3) this.tone(95, t, 0.38, 'sine', 0.5, 0, 32); }
+  hold(d) {
+    const t = this.now(); if (t < 0 || d < 0.1) return;
+    // abafa a música e segura um zumbido grave durante o congelamento
+    this.music.gain.cancelScheduledValues(t);
+    this.music.gain.setValueAtTime(0.5, t); this.music.gain.linearRampToValueAtTime(0.12, t + 0.04);
+    this.music.gain.setValueAtTime(0.12, t + d); this.music.gain.linearRampToValueAtTime(0.5, t + d + 0.15);
+    this.tone(55, t, d + 0.05, 'sawtooth', 0.12, 0, 110, 0.03);
+  }
+  release(m, k) {
+    const t = this.now(); if (t < 0) return;
+    this.hiss(t, 0.18 + Math.min(0.3, k * 0.02), 0.12 + Math.min(0.2, k * 0.015), 900);
+    this.tone(520 + m * 90, t, 0.12, 'square', 0.06, 0, 1400);
+  }
+  tier(n) { const t = this.now(); if (t < 0) return; this.tone(60, t, 0.8, 'sine', 0.6, 0, 30); this.hiss(t, 0.5, 0.2, 400); [0, 7, 12].forEach((k, i) => this.tone(mf(59 + n * 2 + k), t + i * 0.05, 0.25, 'sawtooth', 0.05)); }
+  power() { const t = this.now(); if (t < 0) return; this.tone(140, t, 0.5, 'sawtooth', 0.08, 0, 70); this.tone(420, t, 0.25, 'square', 0.05, 0, 840); this.hiss(t, 0.3, 0.1, 2000); }
+  timeStop() { const t = this.now(); if (t < 0) return; this.tone(1200, t, 0.9, 'sine', 0.12, 0, 90); this.hiss(t, 0.9, 0.15, 600); for (let i = 0; i < 5; i++) this.tone(1800, t + 0.3 + i * 0.3, 0.03, 'square', 0.05); }
+  wall() { const t = this.now(); if (t < 0) return; this.tone(240, t, 0.05, 'triangle', 0.1); }
+  score() { const t = this.now(); if (t < 0) return; this.tone(880, t, 0.12, 'square', 0.07, 0, 440); this.tone(660, t + 0.1, 0.2, 'square', 0.07, 0, 330); }
+  lose() { const t = this.now(); if (t < 0) return; this.tone(320, t, 0.7, 'sawtooth', 0.1, 0, 55); }
+  duel() { const t = this.now(); if (t < 0) return; this.tone(70, t, 1.0, 'sine', 0.6, 0, 28); this.hiss(t, 0.6, 0.18, 300); }
+  fanfare() { const t = this.now(); if (t < 0) return; [0, 4, 7, 12, 16].forEach((k, i) => this.tone(mf(72 + k), t + i * 0.09, 0.32, 'square', 0.07)); }
+  click() { const t = this.now(); if (t < 0) return; this.tone(700, t, 0.04, 'square', 0.04); }
+}
+const sound = new SoundEngine();
+sound.play('menu');
+
+/* ======================= ESTADO ======================= */
+const BASE_W = 960, H = 540, PW = 14, PH = 96, BR = 9, BASE = 400, ACCEL = 1.17;
+// ARENA ELÁSTICA: a arena fica mais comprida conforme a bola acelera (a câmera se afasta)
+// e as raquetes andam mais rápido na mesma proporção. Z = 1 + ARENA_K × (velocidade − 1), até ARENA_MAX.
+const ARENA_K = 0.18;     // quanto a arena cresce por 1x de velocidade
+const ARENA_MAX = 1.9;    // tamanho máximo (1,9 = 90% mais comprida)
+const ARENA_RATE = 3;     // rapidez com que a arena estica/encolhe (maior = mais rápido)
+let W = BASE_W, RX = W - 30 - PW;
+const LX = 30;
+const arenaZ = () => W / BASE_W;
+// topo da área visível (negativo quando a câmera se afasta e aparece espaço acima da arena)
+const viewY0 = () => -(H * arenaZ() - H) / 2;
+// pinta a tela visível inteira, com folga para o tremor, para os efeitos nunca mostrarem borda
+function fillView() { const y0 = viewY0(); cx.fillRect(-90, y0 - 90, W + 180, H - 2 * y0 + 180); }
+const AI = {
+  easy:   { speed: 290, dead: 24, start: 0.55, err: 46 },
+  medium: { speed: 410, dead: 12, start: 0.38, err: 30 },
+  hard:   { speed: 560, dead: 6,  start: 0.15, err: 16 }
+};
+function aiP() { return S.mode === 'camp' && S.opp ? S.opp.ai : AI[S.diff]; }
+const S = {
+  mode: 'camp', diff: 'medium', phase: 'menu', prev: null,
+  p1: { y: H / 2, score: 0, balls: START_BALLS, cap: START_BALLS, lost: false, pts: 0, target: null, revive: false, size: 1 },
+  p2: { y: H / 2, score: 0, balls: START_BALLS, cap: START_BALLS, lost: false, pts: 0, target: null, revive: false, size: 1 },
+  jj: { cur: START_BALLS },  // bolas que o JoJo leva de um duelo para o outro na campanha (até MAX_BALLS)
+  boom: null,
+  opp: null, campaign: false, campIdx: 0, freeIdx: 0, subPower: null, phase2: false, faceFx: null, rewind: null, banner: null, firstServe: false, lastCount: '', tierIdx: 0,
+  pw: { oppHits: 0, split: false, decoy: null, curve: null, macro: false, hide: false, random: false, camo: 0, stop: 0, stopPending: false },
+  ball: { x: W / 2, y: H / 2, vx: 0, vy: 0, color: NEON_PALETTE[0] },
+  mult: 1, maxMult: 1, serveT: 0, serveDir: 1, tier: 1, tierFx: null, heat: 0, aiErr: 0,
+  hitstop: 0, shake: 0, flash: 0, flashCol: '#fff',
+  parts: [], rings: [], trail: [], streaks: [],
+  pendingDuel: null, bet: null, betSt: null, coin: null, awake: { p1: false, p2: false }, pcd: 0,  // aposta do ponto, moeda, Phong desperto, recarga do poder do rival
+  combo: 0, impact: null, burst: null, cells: [], bolts: 0, t: 0, words: [], resumeT: 0,
+  drama: null, react: null,  // reação do cenário a um poder (grade e rastro de células)
+  jc: null, deck: { own: {}, eq: [] }, offer: null  // cartas do JoJo: estado no duelo, coleção salva, recompensa pendente
+};
+// ênfase dramática de habilidade especial: um pulso em círculo sai do impacto e deixa a arena
+// em preto e branco; a câmera freia de uma vez e vai voltando aos poucos ao normal, pelo tempo
+const DRAMA_MIN = 0.15;     // velocidade do tempo na câmera lenta (15%)
+const DRAMA_IN = 0.12;      // segundos para frear
+const DRAMA_OUT = 2.0;      // segundos para voltar gradualmente à velocidade normal (e à cor)
+const DRAMA_PULSE = 1800;   // velocidade do círculo do pulso (unidades da arena por segundo)
+const keys = new Set();
+const btn = { p1u: false, p1d: false, p2u: false, p2d: false };
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+/* ======================= TELA ======================= */
+const cv = $('cv'), cx = cv.getContext('2d');
+let scale = 1, dpr = 1;
+function resize() {
+  const r = $('arena').getBoundingClientRect();
+  const aw = Math.max(100, r.width - 8), ah = Math.max(60, r.height - 8);
+  let cw = aw, ch = aw * H / BASE_W;
+  if (ch > ah) { ch = ah; cw = ah * BASE_W / H; }
+  dpr = Math.min(1.5, window.devicePixelRatio || 1);  // até 1,5: nitidez boa e bem menos pixels para o celular desenhar
+  cv.style.width = Math.floor(cw) + 'px'; cv.style.height = Math.floor(ch) + 'px';
+  cv.width = Math.floor(cw * dpr); cv.height = Math.floor(ch * dpr);
+  scale = cw / BASE_W;
+  if (isPortraitPhone()) pauseGame();
+}
+const isPortraitPhone = () => window.matchMedia('(max-width:767px) and (orientation:portrait)').matches;
+const ro = new ResizeObserver(resize); ro.observe($('arena'));
+window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+
+/* ======================= HUD ======================= */
+let lastSpd = '';
+function hud() {
+  $('s1').textContent = dots(S.p1); $('s2').textContent = dots(S.p2);
+  $('pts').textContent = S.mode !== '2p' ? S.p1.pts : S.p1.pts + ' · ' + S.p2.pts;
+}
+// ● uma por bola; com muitas, ●×N
+function dots(p) { const n = Math.max(0, p.balls); return n > 6 ? '●×' + n : n ? '●'.repeat(n) : '—'; }
+function hudSpeed() {
+  const t = S.mult.toFixed(1) + 'x';
+  if (t !== lastSpd) { lastSpd = t; const e = $('spd'); e.textContent = t; e.style.color = S.mult >= 4 ? '#ff1a8c' : S.mult >= 2 ? '#ff9f1a' : '#ffd23f'; }
+}
+
+/* ======================= OVERLAYS ======================= */
+const OVS = ['menu', 'vs', 'over', 'pause', 'cards'];
+function show(id) { OVS.forEach(o => $(o).classList.toggle('on', o === id)); }
+
+/* ======================= PARTIDA ======================= */
+function startMatch() {
+  sound.unlock();
+  S.campaign = S.mode === 'camp';
+  S.opp = S.mode === 'camp' ? ROSTER[S.campIdx] : S.mode === '1p' ? ROSTER[S.freeIdx] : ROSTER[8];
+  CHARS.p2 = S.opp;
+  const b1 = S.campaign ? S.jj.cur : START_BALLS, c1 = b1;
+  Object.assign(S.p1, { y: H / 2, score: 0, balls: b1, cap: c1, lost: false, pts: 0, target: null, revive: false, size: 1 });
+  Object.assign(S.p2, { y: H / 2, score: 0, balls: START_BALLS, cap: START_BALLS, lost: false, pts: 0, target: null, revive: false, size: 1 });
+  S.boom = null; S.jc = newJc();
+  S.pcd = 0; S.bet = null; S.betSt = null; S.coin = null; S.awake = { p1: false, p2: false }; betUI('');
+  S.maxMult = 1; S.parts = []; S.rings = []; S.streaks = []; S.words = []; S.cells = [];
+  S.phase2 = false; S.subPower = null; S.faceFx = null; S.banner = null; S.tip = null; S.firstServe = true;
+  document.body.classList.toggle('two', S.mode === '2p');
+  S.react = null;
+  $('hP1').src = purl('jojo'); $('hP2').src = purl(S.opp.id);
+  $('hN1').textContent = S.mode === '2p' ? 'J1' : 'JOJO'; $('hN2').textContent = S.mode === '2p' ? 'J2' : S.opp.name.toUpperCase();
+  hud(); resize();
+  if (S.mode === '2p') { show(null); sound.play('battle'); startCoin(); }
+  else showVs();
+}
+// confronto antes do duelo: sem história, só quem enfrenta quem
+let vsTimer = 0;
+function showVs() {
+  S.phase = 'vs';
+  $('vsP1').src = purl('jojo'); $('vsP2').src = purl(S.opp.id);
+  $('vsName').textContent = S.opp.name; $('vsName').style.color = S.opp.col;
+  $('vsStand').textContent = S.opp.stand;
+  $('vsInfo').textContent = (S.campaign ? 'DUELO ' + (S.campIdx + 1) + ' DE ' + ROSTER.length + ' · ' : '') + S.opp.desc;
+  show('vs'); slam($('vsCard')); sound.duel(); sound.play('battle');
+  clearTimeout(vsTimer); vsTimer = setTimeout(beginDuel, 3400);
+}
+function beginDuel() {
+  if (S.phase !== 'vs') return;
+  clearTimeout(vsTimer); show(null);
+  startCoin();
+}
+function serve(dir) {
+  const b = S.ball;
+  b.x = W / 2; b.y = H / 2; b.vx = 0; b.vy = 0; b.color = NEON_PALETTE[0];
+  $('cv').classList.remove('sepia'); dramaEnd();
+  S.mult = 1; S.serveT = S.firstServe ? 2.6 : 1.1; S.serveDir = dir; S.tierIdx = 0; S.tierFx = null; S.trail = []; S.hitstop = 0; S.resumeT = 0;
+  S.combo = 0; S.impact = null; S.burst = null; S.bolts = 0; S.rewind = null; S.lastCount = '';
+  S.pw = newPw(); if (S.jc) jcServe();
+  S.aiErr = rnd(-1, 1) * aiP().err;
+  phongWake();
+  // Dio com 1 bola: fase 2, um poder de outro duelista por saque
+  S.subPower = null;
+  if (powersOn() && S.opp.id === 'dio' && S.p2.balls <= 1) {
+    if (!S.phase2) { S.phase2 = true; S.banner = { txt: 'FASE 2: TODOS OS PHONGS', t: 2.4 }; activate('FASE 2!!'); }
+    S.subPower = pick(POWERS_ALL.filter(x => x !== 'contse'));
+  }
+  S.phase = 'serve'; hudSpeed();
+}
+function launch() {
+  const a = rnd(-0.38, 0.38);
+  S.ball.vx = Math.cos(a) * BASE * S.serveDir;
+  S.ball.vy = Math.sin(a) * BASE;
+  S.phase = 'play'; S.firstServe = false;
+}
+
+function paddleHit(side) {
+  const b = S.ball, p = side === 'l' ? S.p1 : S.p2, dir = side === 'l' ? 1 : -1;
+  let rel = clamp((b.y - p.y) / (PH * (side === 'l' ? p1Size() : p.size) / 2), -1, 1);
+  // =MÁXIMO(TUDO): as pontas da raquete devolvem no ângulo máximo
+  if (side === 'l' && cardsOn() && S.jc.big > 0 && S.jc.bigAw && Math.abs(rel) > 0.6) rel = Math.sign(rel);
+  const ang = rel * 0.95;
+  S.mult = Math.min(MAX_SPEED_MULTIPLIER, S.mult * ACCEL);
+  S.maxMult = Math.max(S.maxMult, S.mult);
+  const sp = BASE * S.mult;
+  b.vx = Math.cos(ang) * sp * dir; b.vy = Math.sin(ang) * sp;
+  b.x = side === 'l' ? LX + PW + BR + 0.5 : RX - BR - 0.5;
+  let c; do { c = pick(NEON_PALETTE); } while (c === b.color);
+  b.color = c;
+  const m = S.mult;
+  S.combo++;
+  const k = S.combo;
+  // neon: em alguns golpes (a cada 5 da troca) a grade reacende e o rastro da bola acende as células
+  if (k >= 5 && k % 5 === 0) swapScene(1.6);
+  // Congelamento estilo Lethal League: cresce com a velocidade
+  S.hitstop = Math.min(0.8, 0.04 + (m - 1) * 0.135);
+  S.impact = { x: b.x, y: b.y, dur: S.hitstop, col: c, side, mult: m, sfx: pick(KATA_SFX), rot: rnd(-0.25, 0.25) };
+  S.shake = Math.min(30, 2 + k * 0.7 + m * 2);
+  if (k >= 6) { S.flash = Math.min(0.6, 0.08 + k * 0.035); S.flashCol = c; }
+  S.burst = { x: b.x, y: b.y, dir, col: c };
+  sound.hit(m); sound.hold(S.hitstop);
+  S.aiErr = rnd(-1, 1) * aiP().err;
+  if (S.tierIdx < TIERS.length && m >= TIERS[S.tierIdx]) { S.tierFx = { tier: TIERS[S.tierIdx], t: 1.4, col: TIER_COLS[S.tierIdx], txt: pick(KATA_SFX) }; S.tierIdx++; }
+  powerOnHit(side);
+  if (side === 'l') { enterOnHit(); cardsOnHit(); } else cardsOnRivalHit();
+  // Phong desperto de quem joga (humano): a primeira rebatida do ponto sai 30% mais rápida
+  const sd = side === 'l' ? 'p1' : 'p2';
+  if (S.awake[sd] && humanSide(sd)) {
+    S.awake[sd] = false; spike(S.mult * 0.3); S.shake = Math.max(S.shake, 18);
+    S.words.push({ x: side === 'l' ? LX + 160 : RX - 160, y: clamp(b.y + 60, 50, H - 50), txt: 'PHONG!!', life: 1, col: CHARS[sd].col, rot: 0.08, size: 46, vy: -20 });
+  }
+}
+
+// Efeitos que se acumulam: cada pancada da mesma troca libera mais camadas
+// novo patamar de velocidade: onda que atravessa a arena inteira
+function tierBurst(fx) {
+  fx.t = 1.399;
+  for (let i = 0; i < 3; i++) S.rings.push({ x: S.ball.x, y: S.ball.y, r: 10 + i * 30, life: 1.4 + i * 0.15, col: i === 1 ? '#ffffff' : fx.col, w: 8 - i * 2 });
+  for (let i = 0; i < 40; i++) S.cells.push({ c: Math.floor(rnd(0, 20)), r: Math.floor(rnd(0, 20)), life: rnd(0.4, 1.1), col: fx.col });
+  S.shake = Math.max(S.shake, 16 + fx.tier * 2);
+  sound.tier(fx.tier);
+  if (fx.tier >= 4.5) swapScene(1.6);
+}
+function releaseBurst() {
+  const bu = S.burst; S.burst = null; S.impact = null;
+  if (!bu) return;
+  const k = S.combo, m = S.mult;
+  sound.release(m, k);
+  const rings = Math.min(5, 1 + Math.floor(k / 4));
+  for (let i = 0; i < rings; i++) S.rings.push({ x: bu.x, y: bu.y, r: 4 + i * 10, life: 1 + i * 0.12, col: i % 2 ? '#ffffff' : bu.col, w: Math.min(10, 2 + k * 0.6 + m * 0.5) });
+  const n = Math.min(160, 6 + k * 3 + Math.floor(m * 6));
+  const spread = Math.min(2.6, 0.9 + k * 0.06);
+  for (let i = 0; i < n; i++) {
+    const a = rnd(-spread, spread) + (bu.dir === 1 ? 0 : Math.PI), v = rnd(120, 260 + m * 80 + k * 25);
+    S.parts.push({ x: bu.x, y: bu.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.35, 0.7 + k * 0.04), col: Math.random() < 0.3 ? '#fff' : bu.col, s: rnd(2, 4 + Math.min(4, k * 0.4)) });
+  }
+  if (k >= 10) for (let i = 0; i < Math.min(30, k); i++) S.cells.push({ c: Math.floor(rnd(0, 20)), r: Math.floor(rnd(0, 20)), life: rnd(0.5, 1.2), col: bu.col });
+  if (k >= 18) S.bolts = 0.5;
+  if (k >= 10) S.words.push({ x: bu.x + bu.dir * rnd(40, 120), y: clamp(bu.y + rnd(-90, 90), 50, H - 50), txt: pick(['ドドド', 'ゴゴゴ', 'ドン!']), life: 1, col: '#c026d3', rot: rnd(-0.3, 0.3), size: 30 + Math.min(30, k), vy: -30 });
+  if (k >= 16) S.words.push({ x: clamp(bu.x + bu.dir * 150, 170, W - 170), y: clamp(bu.y - 40, 60, H - 60), txt: CHARS[bu.dir === 1 ? 'p1' : 'p2'].rush, life: 1.2, col: CHARS[bu.dir === 1 ? 'p1' : 'p2'].col, rot: rnd(-0.12, 0.12), size: 34 + Math.min(24, (k - 16) * 3), vy: -20 });
+  S.shake = Math.max(S.shake, Math.min(30, 4 + k * 0.8));
+}
+
+function scorePoint(scorer) {
+  const b = S.ball, gained = Math.round(100 * Math.max(1, S.mult));
+  const sc = S[scorer], other = scorer === 'p1' ? 'p2' : 'p1';
+  // aposta: quem faz o ponto leva as bolas que o outro apostou
+  const n = S.bet ? S.bet.n : 1;
+  sc.score++;
+  S[other].balls -= n; sc.balls += n; S[other].lost = true;
+  if (scorer === 'p1') jcPoint();
+  if (scorer === 'p2' && hasPower('contse')) { S.p1.size = Math.max(0.55, S.p1.size - 0.12); activate('CONTAGEM: ' + S.p2.score + '!!'); }
+  if (S.mode === '2p' || scorer === 'p1') sc.pts += gained;
+  if (S.mode !== '2p' && scorer === 'p2') sound.lose(); else sound.score();
+  hud();
+  explode(scorer, other);
+}
+// bola saiu da arena: explosão exagerada; o jogo só segue quando partículas e pulsos somem
+function explode(scorer, loser) {
+  const b = S.ball, x = clamp(b.x, 0, W), y = clamp(b.y, BR, H - BR), inward = x < W / 2 ? 0 : Math.PI;
+  const cols = [b.color, '#ffffff', CHARS[scorer].col, CHARS[loser].col, '#ffd23f'];
+  dramaEnd(); S.hitstop = 0; S.impact = null; S.burst = null; S.tierFx = null;
+  S.phase = 'boom';
+  b.vx = 0; b.vy = 0; S.trail = [];
+  // núcleo: chuva de fagulhas para dentro da arena, mais algumas para todo lado
+  for (let i = 0; i < 260; i++) {
+    const a = i < 200 ? inward + rnd(-1.45, 1.45) : rnd(0, Math.PI * 2), v = rnd(150, 1300);
+    S.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.5, 1.5), col: pick(cols), s: rnd(2, 9) });
+  }
+  // células da grade estourando
+  for (let i = 0; i < 60; i++) S.cells.push({ c: Math.floor(rnd(0, 20)), r: Math.floor(rnd(0, 20)), life: rnd(0.3, 1), col: pick(cols) });
+  S.rings.push({ x, y, r: 6, life: 1.6, col: '#ffffff', w: 16 });
+  S.words.push({ x: clamp(x + (x < W / 2 ? 200 : -200), 180, W - 180), y: clamp(y, 90, H - 90), txt: 'ドカーン!!', life: 1.4, col: '#ffd23f', rot: rnd(-0.15, 0.15), size: 78, vy: -25 });
+  S.words.push({ x: clamp(x + (x < W / 2 ? 170 : -170), 150, W - 150), y: clamp(y + 80, 90, H - 60), txt: pick(LOSE_LINES), life: 1.2, col: CHARS[loser].col, rot: rnd(-0.2, 0.2), size: 44, vy: -40 });
+  S.shake = 30; S.flash = 0.8; S.flashCol = '#ffffff';
+  S.boom = { x, y, t: 0, pulses: 5, nextAt: 0.12, scorer, loser, cols };
+  sound.release(6.5, 20); sound.tier(3);
+}
+function boomStep(dt) {
+  const bm = S.boom;
+  bm.t += dt;
+  // ondas de choque em sequência, saindo do ponto da explosão
+  while (bm.pulses > 0 && bm.t >= bm.nextAt) {
+    bm.pulses--; bm.nextAt += 0.13;
+    S.rings.push({ x: bm.x, y: bm.y, r: 10, life: 1.3, col: bm.pulses % 2 ? '#ffffff' : pick(bm.cols), w: 6 + bm.pulses * 2 });
+    for (let i = 0; i < 30; i++) { const a = rnd(0, Math.PI * 2), v = rnd(200, 700); S.parts.push({ x: bm.x, y: bm.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.3, 0.8), col: pick(bm.cols), s: rnd(2, 5) }); }
+    S.shake = Math.max(S.shake, 14);
+  }
+  const clear = bm.pulses === 0 && !S.parts.length && !S.rings.length && !S.words.length;
+  if (clear || bm.t > 4) { S.boom = null; afterPoint(bm.scorer, bm.loser); }
+}
+function afterPoint(scorer, loser) {
+  if (S[loser].balls <= 0) { endGame(scorer); return; }
+  // próximo ponto: quem perdeu escolhe a aposta e quem fez o ponto saca
+  startBet(loser, scorer);
+}
+
+/* ======================= MOEDA, APOSTA E PHONG DESPERTO ======================= */
+// No começo do duelo uma moeda decide quem saca e escolhe a primeira aposta (cara = JoJo / J1).
+// No 2 jogadores, o J1 escolhe cara ou coroa antes. Depois de cada ponto, quem perdeu escolhe a aposta
+// do próximo ponto e quem fez o ponto saca. A aposta vai de 1 até as bolas de quem tem menos.
+// Tudo isso acontece entre os pontos, com a bola parada: nada pausa a bola em jogo.
+const COIN_AUTO = 4, BET_AUTO = 5;   // segundos até a moeda e a aposta se resolverem sozinhas
+const humanSide = sd => S.mode === '2p' || sd === 'p1';
+const sideName = sd => S.mode === '2p' ? (sd === 'p1' ? 'J1' : 'J2') : sd === 'p1' ? 'JoJo' : S.opp.name;
+function betUI(html) { const el = $('betBox'); el.innerHTML = html; el.classList.toggle('on', !!html); }
+function centerBall() { const b = S.ball; b.x = W / 2; b.y = H / 2; b.vx = 0; b.vy = 0; S.trail = []; }
+function startCoin() {
+  S.phase = 'coin'; S.bet = null; centerBall();
+  S.coin = { t: COIN_AUTO, rolling: false, call: S.mode === '2p' ? null : 'CARA', face: null };
+  if (S.mode === '2p') betUI('<p>J1, cara ou coroa?<small>Quem ganhar saca e escolhe a primeira aposta.</small></p><div class="bb"><button data-call="CARA">CARA</button><button data-call="COROA">COROA</button></div>');
+  else betUI('<p>Cara: você começa. Coroa: ' + S.opp.name + ' começa.</p><div class="bb"><button data-call="CARA">JOGAR A MOEDA</button></div>');
+}
+function coinRoll(call) {
+  const c = S.coin; if (!c || c.rolling) return;
+  c.call = call || c.call || 'CARA'; c.rolling = true; c.t = 1.3;
+  c.face = Math.random() < 0.5 ? 'CARA' : 'COROA';
+  betUI(''); sound.click();
+}
+function coinDone() {
+  const c = S.coin, who = c.face === c.call ? 'p1' : 'p2';
+  S.coin = null;
+  S.words.push({ x: W / 2, y: H / 2 - 120, txt: c.face + '! ' + sideName(who).toUpperCase() + ' COMEÇA', life: 1.6, col: '#ffd23f', rot: -0.04, size: 40, vy: -10 });
+  sound.tier(1);
+  startBet(who, who);
+}
+// abre a aposta do próximo ponto: chooser escolhe, server saca
+function startBet(chooser, server) {
+  const max = Math.max(1, Math.min(S.p1.balls, S.p2.balls));
+  S.phase = 'bet'; S.bet = null; centerBall();
+  S.betSt = { chooser, server, max, t: BET_AUTO };
+  if (max === 1) { betPick(1); return; }
+  if (!humanSide(chooser)) { S.betSt.t = 1; betUI('<p>' + sideName(chooser) + ' está escolhendo a aposta...</p>'); return; }
+  let h = '<p>' + (S.mode === '2p' ? sideName(chooser) + ', quantas' : 'Quantas') + ' bolas apostar?<small>Quem fizer o ponto leva as bolas do outro.</small></p><div class="bb">';
+  for (let i = 1; i <= max; i++) h += '<button data-bet="' + i + '">' + i + '</button>';
+  betUI(h + '</div><i class="tm"></i>');
+}
+// estilo de aposta de cada rival: pouco, metade, tudo ou sorteado; à frente no placar, arrisca mais
+function aiBet(max) {
+  const st = S.opp.bet || 'mid', ahead = S.p2.balls > S.p1.balls;
+  if (st === 'low') return 1;
+  // arriscado: aposta tudo só quando está à frente; senão, quase tudo (o duelo não acaba no 1º ponto)
+  if (st === 'high') return ahead || max <= 2 ? max : max - 1;
+  if (st === 'random') return 1 + Math.floor(Math.random() * max);
+  return clamp(Math.round(max / 2) + (ahead ? 1 : 0), 1, max);
+}
+function betPick(n) {
+  const st = S.betSt; if (!st || S.phase !== 'bet') return;
+  n = clamp(Math.round(n) || 1, 1, st.max);
+  S.bet = { n }; S.betSt = null; betUI('');
+  if (st.max > 1) sound.click();
+  serve(st.server === 'p1' ? 1 : -1);
+}
+function betStep(dt) {
+  if (S.phase === 'coin') {
+    const c = S.coin; if (!c) return;
+    if ((c.t -= dt) <= 0) { if (c.rolling) coinDone(); else coinRoll(); }
+    return;
+  }
+  const st = S.betSt; if (!st) return;
+  if ((st.t -= dt) <= 0) betPick(humanSide(st.chooser) ? 1 : aiBet(st.max));
+}
+$('betBox').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.call) coinRoll(t.dataset.call); else if (t.dataset.bet) betPick(Number(t.dataset.bet));
+});
+// Phong desperto: quem começa o ponto com 1 bola só desperta o seu Phong e já entra no ponto com o poder.
+// Rival: o poder fica pronto e dispara na primeira rebatida dele, mesmo abaixo de 2x.
+// Quem joga: a primeira rebatida sai 30% mais rápida e, na campanha, todas as cartas ficam prontas.
+function phongWake() {
+  S.awake = { p1: S.p1.balls === 1, p2: S.p2.balls === 1 && (humanSide('p2') || powersOn()) };
+  const on = ['p1', 'p2'].filter(sd => S.awake[sd]);
+  if (!on.length) return;
+  if (S.awake.p1 && cardsOn()) S.jc.cd = {};
+  if (S.awake.p2 && !humanSide('p2')) S.pcd = 0;
+  S.banner = { txt: on.length > 1 ? 'PHONGS DESPERTOS!!' : sideName(on[0]).toUpperCase() + ': PHONG DESPERTO!!', t: 2.2 };
+  if (powersOn()) { const sd = on[on.length - 1]; S.faceFx = { t: 2.2, formula: '', col: CHARS[sd].col }; }  // só os rostos: o texto já está na faixa
+  sound.power(); swapScene(2.4);
+}
+// moeda: gira acima do centro e mostra o resultado
+function drawCoin() {
+  const c = S.coin; if (!c) return;
+  const x = W / 2, y = H / 2 - 120, spin = c.rolling ? Math.cos(S.t * 24) : 1, sx = Math.max(0.08, Math.abs(spin));
+  glowAt(x, y, '#ffd23f', 90);
+  cx.save(); cx.translate(x, y); cx.scale(sx, 1);
+  cx.fillStyle = '#ffd23f'; cx.beginPath(); cx.arc(0, 0, 50, 0, 7); cx.fill();
+  cx.lineWidth = 6; cx.strokeStyle = '#ff9f1a'; cx.stroke();
+  cx.restore();
+  const face = !c.rolling ? '?' : c.t > 0.5 ? (spin > 0 ? 'CARA' : 'COROA') : c.face;
+  if (sx > 0.45) txtDraw(face, x, y + 2, face === '?' ? 44 : 24, '#2a0f45', 0, 1, null, (face === '?' ? 44 : 24) + 'px Bangers, Impact, sans-serif');
+}
+
+/* ======================= PHONGS (PODERES DOS RIVAIS) ======================= */
+function powersOn() { return S.mode !== '2p' && !!S.opp; }
+function hasPower(p) { return powersOn() && (S.opp.power === p || S.subPower === p); }
+function newPw() { return { oppHits: 0, split: false, decoy: null, curve: null, macro: false, hide: false, random: false, camo: 0, stop: 0, stopPending: false }; }
+// efeito ativado: rostos dos duelistas surgem no fundo da arena, com a fórmula entre eles
+function activate(formula) {
+  S.faceFx = { t: 2.2, formula };
+  sound.power();
+  swapScene(2.4);
+}
+// só habilidades especiais (dividir, curvar, sumir, rebobinar...) chamam; aumentos de velocidade não
+// o pulso nasce onde a bola está agora (no impacto com a raquete)
+function drama() {
+  const b = S.ball;
+  S.drama = { x: b.x, y: b.y, r: 0, e: 0, a: 1 };
+  swapScene(2.2);
+}
+// avança a ênfase em tempo real e devolve o fator de velocidade do tempo
+function dramaStep(real) {
+  const d = S.drama;
+  d.e += real; d.r += DRAMA_PULSE * real;
+  if (d.e < DRAMA_IN) return 1 - (1 - DRAMA_MIN) * (d.e / DRAMA_IN);
+  // volta suave: começa devagar, ganha ritmo no meio e assenta no normal
+  const u = Math.min(1, (d.e - DRAMA_IN) / DRAMA_OUT), k = u * u * (3 - 2 * u);
+  d.a = 1 - k;
+  if (u >= 1) S.drama = null;
+  return DRAMA_MIN + (1 - DRAMA_MIN) * k;
+}
+function dramaEnd() { S.drama = null; }
+// desenho: dentro do círculo a arena perde a cor; a borda do círculo é um anel de luz
+function drawDrama() {
+  const d = S.drama; if (!d || d.r <= 0) return;
+  cx.save();
+  cx.beginPath(); cx.arc(d.x, d.y, d.r, 0, 7); cx.clip();
+  cx.globalAlpha = d.a;
+  cx.globalCompositeOperation = 'saturation'; cx.fillStyle = '#808080'; fillView();
+  cx.globalCompositeOperation = 'source-over'; cx.fillStyle = 'rgba(0,0,0,.18)'; fillView();
+  cx.restore();
+  const ra = clamp(1 - d.r / (W * 1.3), 0, 1) * d.a;
+  if (ra > 0) {
+    cx.save(); cx.strokeStyle = '#ffffff';
+    cx.globalAlpha = ra; cx.lineWidth = 4 + 14 * ra; cx.beginPath(); cx.arc(d.x, d.y, d.r, 0, 7); cx.stroke();
+    cx.globalAlpha = ra * 0.5; cx.lineWidth = 3; cx.beginPath(); cx.arc(d.x, d.y, d.r * 0.82, 0, 7); cx.stroke();
+    cx.restore();
+  }
+}
+function respeed(f) { S.ball.vx *= f; S.ball.vy *= f; }
+function spike(add) {
+  const old = S.mult;
+  S.mult = Math.min(MAX_SPEED_MULTIPLIER, S.mult + add);
+  S.maxMult = Math.max(S.maxMult, S.mult);
+  respeed(S.mult / old);
+}
+function powerOnHit(side) {
+  if (!powersOn()) return;
+  const pw = S.pw;
+  if (side === 'l') { pw.curve = null; pw.hide = false; pw.random = false; return; }
+  const op = S.opp, p = S.subPower || op.power, forced = S.awake.p2;
+  if (p === 'contse') return;  // a Contagem do Kenny age nos pontos, não na rebatida
+  // recarga em segundos (S.pcd), só a partir de 2x; com o Phong desperto, dispara já
+  if (!forced && (S.mult < 2 || S.pcd > 0)) return;
+  S.awake.p2 = false;
+  S.pcd = powerCd(p);
+  if (cardsOn()) {
+    S.jc.lastOpp = p;  // para a carta Cópia do JoJo
+    // CTRL+ENTER: anula o próximo poder do rival
+    if (S.jc.block) { S.jc.block = false; S.words.push({ x: S.ball.x - 120, y: clamp(S.ball.y - 50, 50, H - 50), txt: 'BLOQUEADO!', life: 1, col: '#ffd23f', rot: 0.06, size: 36, vy: -25 }); return; }
+  }
+  if (p === 'soma') { const add = op.power === 'soma' ? op.add : 0.5; spike(add); activate('ACELERA!! +' + add + 'x'); }
+  else if (p === 'se') { pw.split = true; activate('BOLA DUPLA!!'); drama(); }
+  else if (p === 'procv') { pw.curve = { ty: S.p1.y < H / 2 ? H - 40 : 40 }; activate('CURVA!!'); drama(); }
+  else if (p === 'macro') pw.macro = true;
+  else if (p === 'seerro') { pw.hide = true; activate('BOLA FANTASMA!!'); drama(); }
+  else if (p === 'aleatorio') { pw.random = true; activate('ROLETA!!'); drama(); }
+  else if (p === 'formatacao') { pw.camo = 2.6; activate('CAMUFLAGEM!!'); drama(); }
+  else if (p === 'zaplanilha') pw.stopPending = true;
+}
+// recarga (segundos) do poder p: a do rival dono dele
+function powerCd(p) { const r = ROSTER.find(x => x.power === p); return r && r.cd ? r.cd : 10; }
+// =SE: a bola se divide; uma segue a trajetória espelhada, e só uma das duas é real
+function splitBall() {
+  const b = S.ball, pw = S.pw; pw.split = false;
+  const sp = Math.hypot(b.vx, b.vy);
+  const a1 = Math.atan2(b.vy, -b.vx);
+  const a2 = clamp(Math.abs(a1) < 0.25 ? (a1 >= 0 ? -0.6 : 0.6) : -a1, -1, 1);
+  const d = { x: b.x, y: b.y, vx: -Math.cos(a2) * sp, vy: Math.sin(a2) * sp };
+  if (Math.random() < 0.5) { const tx = b.vx, ty = b.vy; b.vx = d.vx; b.vy = d.vy; d.vx = tx; d.vy = ty; }
+  pw.decoy = d;
+  S.words.push({ x: b.x, y: clamp(b.y - 50, 40, H - 40), txt: 'VERDADEIRO? FALSO?', life: 1.2, col: '#ffffff', rot: -0.05, size: 30, vy: -20 });
+  S.rings.push({ x: b.x, y: b.y, r: 6, life: 1, col: '#ffffff', w: 4 });
+}
+function decoyStep(dt) {
+  const d = S.pw.decoy; if (!d) return;
+  d.x += d.vx * dt; d.y += d.vy * dt;
+  if (d.y < BR) { d.y = BR; d.vy = Math.abs(d.vy); } else if (d.y > H - BR) { d.y = H - BR; d.vy = -Math.abs(d.vy); }
+  if (d.x < LX + PW + 30) {
+    for (let i = 0; i < 24; i++) { const a = rnd(0, 7), v = rnd(60, 240); S.parts.push({ x: d.x, y: d.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.3, 0.7), col: '#ffffff', s: rnd(2, 4) }); }
+    S.words.push({ x: d.x + 70, y: d.y, txt: 'FALSO!', life: 0.9, col: '#ff1a8c', rot: 0.1, size: 36, vy: -30 });
+    S.pw.decoy = null;
+  }
+}
+// Macro: a jogada é "regravada": a bola volta para o Barão e sai de novo, mirando longe de você
+function macroRewind() {
+  const b = S.ball; S.pw.macro = false;
+  S.rewind = { x1: b.x, y1: b.y, x2: RX - BR - 1, y2: S.p2.y, t: 0.9 };
+  S.words.push({ x: b.x, y: clamp(b.y - 40, 40, H - 40), txt: 'REBOBINA!', life: 1, col: '#ff1a8c', rot: 0.1, size: 44, vy: -20 });
+  activate('REPETIÇÃO!!');
+  b.x = RX - BR - 1; b.y = S.p2.y;
+  drama();  // o pulso nasce na raquete do Barão, de onde a bola sai de novo
+  const tx = LX + PW, ty = S.p1.y < H / 2 ? H * 0.86 : H * 0.14;
+  const sp = Math.hypot(b.vx, b.vy) * 1.08, dx = tx - b.x, dy = ty - b.y, len = Math.hypot(dx, dy);
+  b.vx = dx / len * sp; b.vy = dy / len * sp;
+  S.trail = [];
+}
+// =ALEATÓRIO: cada quique na parede sorteia um ângulo novo
+function randomBounce() {
+  const b = S.ball, sp = Math.hypot(b.vx, b.vy), sx = Math.sign(b.vx) || 1, sy = Math.sign(b.vy) || 1;
+  const a = clamp(Math.abs(Math.atan2(b.vy, Math.abs(b.vx))) + rnd(-0.5, 0.5), 0.15, 1.05);
+  b.vx = sx * Math.cos(a) * sp; b.vy = sy * Math.sin(a) * sp;
+  S.words.push({ x: b.x, y: b.y + (b.y < H / 2 ? 34 : -34), txt: '?!', life: 0.6, col: '#ff9f1a', rot: rnd(-0.3, 0.3), size: 26, vy: 0 });
+}
+// regras extras aplicadas a cada passo da bola
+function powerStep(h) {
+  const b = S.ball, pw = S.pw;
+  if (pw.curve && b.vx < 0) {
+    b.vy += clamp((pw.curve.ty - b.y) * 4.5, -1600, 1600) * S.mult * 0.5 * h;
+    const lim = Math.abs(b.vx) * 1.4; b.vy = clamp(b.vy, -lim, lim);
+  }
+  if (pw.split && b.vx < 0 && b.x < W / 2) splitBall();
+  if (pw.macro && b.vx < 0 && b.x < W * 0.45) macroRewind();
+  if (pw.stopPending && b.vx < 0 && b.x < W * 0.62) { pw.stopPending = false; pw.stop = 1.7; activate('O TEMPO PAROU!!'); sound.timeStop(); }
+}
+// TEMPO PARADO: o tempo para; só o Professor se move; depois a bola volta mais rápida
+function timeStopStep(dt) {
+  const pw = S.pw;
+  pw.stop -= dt;
+  S.p2.y = clamp(S.p2.y + clamp(S.ball.y - S.p2.y, -420 * dt, 420 * dt), PH / 2, H - PH / 2);
+  updateFx(dt * 0.15);
+  if (pw.stop <= 0) {
+    spike(S.mult * 0.25);
+    S.shake = 22;
+    S.rings.push({ x: S.ball.x, y: S.ball.y, r: 8, life: 1.3, col: '#ffc23a', w: 8 });
+    S.words.push({ x: S.ball.x, y: clamp(S.ball.y - 60, 50, H - 50), txt: 'E O TEMPO VOLTA A CORRER!', life: 1.2, col: '#ffc23a', rot: -0.05, size: 30, vy: -20 });
+    sound.release(S.mult, S.combo);
+  }
+}
+
+/* ======================= CARTAS DO JOJO ======================= */
+// Ver docs/03-cartas-e-progressao.md. Só valem na campanha. Gatilhos: 'hit' rebatida do JoJo,
+// 'vindo' bola vindo para ele, 'passou' bola passaria por ele, 'ponto' ponto do JoJo, 'botao' GOLPE.
+const CARDS = {
+  vazia:      { nome: 'Vazia', g: null, cd: 0, base: 'Não faz nada.', aw: '' },
+  soma:       { nome: 'Acelerar', g: 'hit', cd: 6, base: 'Na sua rebatida, a bola sai 20% mais rápida rumo ao rival.', aw: 'Despertada: 35% mais rápida e a raquete rival fica lenta por 1 s.' },
+  media:      { nome: 'Frear', g: 'vindo', cd: 8, base: 'Bola acima de 3x perde 25% da velocidade ao entrar na sua metade.', aw: 'Freio Total: perde 40% e endireita o ângulo.' },
+  maximo:     { nome: 'Gigante', g: 'vindo', cd: 10, base: 'Sua raquete cresce 25% por 5 s.', aw: 'Gigante Total: cresce 40% e as pontas devolvem no ângulo máximo.' },
+  enter:      { nome: 'ENTER!!', g: 'botao', cd: 3, base: 'Aperte GOLPE (ou Espaço) com a bola chegando: ela volta 30% mais rápida.', aw: 'CTRL+ENTER: 50% mais rápida e anula o próximo poder do rival.' },
+  se:         { nome: 'Bola Dupla', g: 'hit', cd: 9, base: 'Sua rebatida cria uma bola falsa no meio do campo; a IA pode seguir a errada.', aw: 'Cria duas bolas falsas.' },
+  procv:      { nome: 'Curva', g: 'hit', cd: 7, base: 'Sua rebatida faz uma curva leve para longe da raquete rival.', aw: 'Curva forte que muda a trajetória no meio do campo.' },
+  contse:     { nome: 'Contagem', g: 'ponto', cd: 0, base: 'Cada ponto seu encolhe a raquete rival 6%, até 70%.', aw: 'Encolhe 10% e cada ponto seu devolve 10% da sua raquete.' },
+  macro:      { nome: 'Repetição', g: 'passou', cd: 25, base: 'Salva-vidas: se a bola passar por você, ela volta do meio do campo para o rival.', aw: 'Recarga de 15 s e a bola volta 30% mais rápida.' },
+  seerro:     { nome: 'Fantasma', g: 'hit', cd: 10, base: 'A bola some para a IA no caminho até o rival.', aw: 'Some por mais tempo na travessia.' },
+  aleatorio:  { nome: 'Roleta', g: 'hit', cd: 8, base: 'Os quiques da bola indo ao rival sorteiam o ângulo.', aw: 'Sorteia também a velocidade, de +0% a +40%.' },
+  formatacao: { nome: 'Previsão', g: 'vindo', cd: 6, base: 'Mostra a linha de onde a bola vai chegar no seu lado.', aw: 'Previsão sempre ligada acima de 4x.' },
+  bordas:     { nome: 'Muralha', g: 'vindo', cd: 14, base: 'Ergue uma parede de luz na frente do seu gol, onde a bola mira, por 3 s.', aw: 'Parede maior, que dura 5 s.' },
+  congelar:   { nome: 'Câmera Lenta', g: 'vindo', cd: 12, base: 'Bola acima de 4x vindo para você fica em câmera lenta (50%) por 1,2 s.', aw: 'A bola para por 0,8 s antes de chegar.' },
+  tabela:     { nome: 'Cópia', g: 'hit', cd: 12, base: 'Na sua rebatida, copia o último poder usado pelo rival.', aw: 'Copia a versão despertada do poder.' }
+};
+const BASIC = ['soma', 'media', 'maximo'];
+const RIVAL_CARD = { capita: 'enter', yago: 'se', rei: 'procv', kenny: 'contse', barao: 'macro', pegaso: 'seerro', joel: 'aleatorio', kaio: 'formatacao', dio: 'tabela' };
+const POWER_CARD = { soma: 'soma', se: 'se', procv: 'procv', seerro: 'seerro', aleatorio: 'aleatorio' };  // o que a Cópia consegue copiar
+const XP_AWAKE = 60, DECK_KEY = 'phongs.cards';
+const cardsOn = () => !!S.campaign;
+const owned = () => Object.keys(S.deck.own);
+const isAw = id => (S.deck.own[id] || 0) >= XP_AWAKE;
+const eqd = id => cardsOn() && S.deck.eq.includes(id);
+const ready = id => eqd(id) && !(S.jc.cd[id] > 0);
+function newJc() { return { cd: {}, n: {}, faced: {}, big: 0, bigF: 1, bigAw: false, slowOpp: 0, enter: null, block: false, split: 0, decoys: [], aiFollow: null, curve: null, hide: 0, seenY: H / 2, random: null, pred: false, wall: null, slow: 0, slowF: 1, lastOpp: null }; }
+function jcServe() { Object.assign(S.jc, { enter: null, split: 0, decoys: [], aiFollow: null, curve: null, hide: 0, random: null, pred: false, wall: null, slow: 0 }); }
+const p1Size = () => S.p1.size * (cardsOn() && S.jc.big > 0 ? S.jc.bigF : 1);
+// carta ativou: recarga, conta para o XP, grito perto do JoJo; despertada mostra os rostos (1x por duelo)
+function fire(id, label) {
+  const c = CARDS[id], aw = isAw(id), j = S.jc, txt = label || c.nome.toUpperCase() + '!!';
+  j.cd[id] = id === 'macro' && aw ? 15 : c.cd;
+  j.n[id] = (j.n[id] || 0) + 1;
+  // várias cartas no mesmo instante: os gritos se empilham em vez de se sobrepor
+  j.stack = S.t - (j.fireT || -9) < 0.6 ? (j.stack || 0) + 1 : 0; j.fireT = S.t;
+  const y0 = S.p1.y < H / 2 ? S.p1.y + 70 : S.p1.y - 70;
+  S.words.push({ x: LX + 170, y: clamp(y0 + (S.p1.y < H / 2 ? 1 : -1) * j.stack * 46, 40, H - 40), txt, life: 1.1, col: aw ? '#ffd23f' : '#00e5ff', rot: -0.06, size: 34, vy: -30 });
+  if (aw && !j.faced[id]) { j.faced[id] = true; S.faceFx = { t: 2.2, formula: txt, col: '#ffd23f' }; }
+  sound.power();
+}
+// efeitos de ataque (rebatida do JoJo); também usados pela carta Cópia
+function attack(id, aw) {
+  const j = S.jc, b = S.ball;
+  if (id === 'soma') { spike(S.mult * (aw ? 0.35 : 0.2)); if (aw) j.slowOpp = 1; }
+  else if (id === 'se') { j.split = aw ? 2 : 1; drama(); }
+  else if (id === 'procv') {
+    // a bola curva durante a travessia, rumo à linha longe da raquete do rival (despertada: curva mais forte)
+    j.curve = { ty: S.p2.y < H / 2 ? H - 40 : 40, k: aw ? 1 : 0.6 };
+    drama();
+  }
+  else if (id === 'seerro') { j.hide = aw ? 2 : 1; j.seenY = b.y; drama(); }
+  else if (id === 'aleatorio') { j.random = { aw }; drama(); }
+}
+function cardsOnHit() {
+  if (!cardsOn()) return;
+  const j = S.jc;
+  Object.assign(j, { split: 0, decoys: [], aiFollow: null, curve: null, hide: 0, random: null, pred: false, slow: 0 });
+  if (S.mult < 2) return;
+  for (const id of S.deck.eq) {
+    if (CARDS[id].g !== 'hit' || !ready(id)) continue;
+    if (id === 'tabela') {
+      const src = POWER_CARD[j.lastOpp]; if (!src) continue;
+      fire('tabela', 'CÓPIA: ' + CARDS[src].nome.toUpperCase() + '!!'); attack(src, isAw('tabela'));
+    } else { fire(id); attack(id, isAw(id)); }
+  }
+}
+// ENTER!!: o golpe é aplicado na própria rebatida, antes da bola sair
+function enterOnHit() {
+  const j = S.jc; if (!cardsOn() || !j.enter) return;
+  const aw = j.enter.aw; j.enter = null;
+  spike(S.mult * (aw ? 0.5 : 0.3));
+  if (aw) j.block = true;
+  S.shake = Math.max(S.shake, 18);
+  S.words.push({ x: LX + 140, y: clamp(S.ball.y + 60, 50, H - 50), txt: aw ? 'CTRL+ENTER!!' : 'ENTER!!', life: 1, col: '#ffd23f', rot: 0.08, size: 46, vy: -20 });
+}
+function golpe() {
+  if (!eqd('enter') || S.phase !== 'play' || !ready('enter')) return;
+  const b = S.ball, j = S.jc;
+  j.cd.enter = CARDS.enter.cd;
+  const t = (b.x - (LX + PW)) / Math.max(1, -b.vx);
+  if (b.vx < 0 && t < 0.35) { fire('enter', isAw('enter') ? 'CTRL+ENTER!!' : 'ENTER!!'); j.enter = { aw: isAw('enter') }; }
+  else S.words.push({ x: LX + 150, y: clamp(S.p1.y, 50, H - 50), txt: 'CEDO DEMAIS!', life: 0.8, col: '#8a93b8', rot: -0.05, size: 28, vy: -30 });
+}
+// rival rebateu: os efeitos do JoJo naquela travessia acabam
+function cardsOnRivalHit() {
+  if (!cardsOn()) return;
+  const j = S.jc; j.random = null; j.hide = 0; j.curve = null; j.decoys = []; j.aiFollow = null; j.split = 0;
+}
+// =SE do JoJo: a bola se divide no meio do campo; a IA escolhe uma para seguir
+function jcSplit() {
+  const j = S.jc, b = S.ball, sp = Math.hypot(b.vx, b.vy), a1 = Math.atan2(b.vy, b.vx);
+  const angs = j.split > 1 ? [a1 + 0.55, a1 - 0.55] : [Math.abs(a1) < 0.25 ? (a1 >= 0 ? -0.6 : 0.6) : -a1];
+  j.decoys = angs.map(a => { a = clamp(a, -1, 1); return { x: b.x, y: b.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp }; });
+  j.split = 0;
+  const all = [null, ...j.decoys]; j.aiFollow = all[Math.floor(Math.random() * all.length)];
+  S.words.push({ x: b.x, y: clamp(b.y - 50, 40, H - 40), txt: 'VERDADEIRO? FALSO?', life: 1.2, col: '#00e5ff', rot: -0.05, size: 30, vy: -20 });
+  S.rings.push({ x: b.x, y: b.y, r: 6, life: 1, col: '#00e5ff', w: 4 });
+}
+// o que a IA enxerga: a bola falsa que ela escolheu, ou a última posição antes de a bola sumir
+function aiView() {
+  const b = S.ball; if (!cardsOn()) return b;
+  const j = S.jc;
+  if (j.aiFollow && j.decoys.includes(j.aiFollow)) return j.aiFollow;
+  if (j.hide && b.vx > 0 && b.x > W * 0.25 && b.x < W * (j.hide > 1 ? 0.92 : 0.78)) return { x: b.x, y: j.seenY };
+  j.seenY = b.y; return b;
+}
+// caminho previsto da bola até a linha x = tx, refletindo nas paredes
+function predictPath(tx) {
+  const b = S.ball, pts = [{ x: b.x, y: b.y }];
+  let x = b.x, y = b.y, vx = b.vx, vy = b.vy;
+  if (vx >= 0) return pts;
+  for (let i = 0; i < 12; i++) {
+    const tWall = vy > 0 ? (H - BR - y) / vy : vy < 0 ? (BR - y) / vy : Infinity, tEnd = (tx - x) / vx;
+    if (tEnd <= tWall) { pts.push({ x: tx, y: y + vy * tEnd }); break; }
+    x += vx * tWall; y += vy * tWall; vy = -vy; pts.push({ x, y });
+  }
+  return pts;
+}
+// fator de tempo só da bola (Congelar Painéis)
+function jcBallF(dt) {
+  if (!cardsOn() || S.jc.slow <= 0) return 1;
+  S.jc.slow -= dt; return S.jc.slowF;
+}
+function jcStep(dt) {
+  if (!cardsOn()) return;
+  const j = S.jc, b = S.ball;
+  for (const k in j.cd) if (j.cd[k] > 0) j.cd[k] -= dt;
+  if (j.big > 0) j.big -= dt;
+  if (j.slowOpp > 0) j.slowOpp -= dt;
+  if (j.wall && (j.wall.t -= dt) <= 0) j.wall = null;
+  // bolas falsas do JoJo
+  for (const d of j.decoys) {
+    d.x += d.vx * dt; d.y += d.vy * dt;
+    if (d.y < BR) { d.y = BR; d.vy = Math.abs(d.vy); } else if (d.y > H - BR) { d.y = H - BR; d.vy = -Math.abs(d.vy); }
+    if (d.x > RX - 30) {
+      d.dead = true;
+      for (let i = 0; i < 20; i++) { const a = rnd(0, 7), v = rnd(60, 240); S.parts.push({ x: d.x, y: d.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.3, 0.7), col: '#ffffff', s: rnd(2, 4) }); }
+      S.words.push({ x: d.x - 70, y: d.y, txt: 'FALSO!', life: 0.9, col: '#00e5ff', rot: -0.1, size: 36, vy: -30 });
+    }
+  }
+  j.decoys = j.decoys.filter(d => !d.dead);
+  if (j.split && b.vx > 0 && b.x > W / 2) jcSplit();
+  if (j.curve && b.vx > 0) {
+    b.vy += clamp((j.curve.ty - b.y) * 4.5, -1600, 1600) * S.mult * 0.5 * j.curve.k * dt;
+    const lim = Math.abs(b.vx) * 1.4; b.vy = clamp(b.vy, -lim, lim);
+  }
+  if (b.vx >= 0 || S.phase !== 'play') return;
+  // bola vindo para o JoJo: cartas de defesa
+  if (ready('media') && S.mult >= 3 && b.x < W / 2) {
+    const aw = isAw('media'), f = aw ? 0.6 : 0.75;
+    S.mult = Math.max(1, S.mult * f); respeed(f); if (aw) b.vy *= 0.5;
+    fire('media', aw ? 'FREIO TOTAL!!' : 'FREAR!!');
+  }
+  if (ready('maximo') && S.mult >= 2 && b.x < W * 0.75) { const aw = isAw('maximo'); j.big = 5; j.bigF = aw ? 1.4 : 1.25; j.bigAw = aw; fire('maximo'); }
+  if (ready('formatacao') && S.mult >= 2 && b.x < W * 0.8) { j.pred = true; fire('formatacao', 'PREVISÃO!!'); }
+  if (ready('bordas') && S.mult >= 2 && b.x < W * 0.6) {
+    const aw = isAw('bordas'), pts = predictPath(LX + PW + 70);
+    j.wall = { x: LX + PW + 70, y: clamp(pts[pts.length - 1].y, 60, H - 60), h: aw ? 190 : 120, t: aw ? 5 : 3, max: aw ? 5 : 3 };
+    fire('bordas', 'MURALHA!!');
+  }
+  if (ready('congelar') && S.mult >= 4 && b.x < W * 0.55) { const aw = isAw('congelar'); j.slow = aw ? 0.8 : 1.2; j.slowF = aw ? 0 : 0.5; fire('congelar', 'CÂMERA LENTA!!'); }
+}
+// parede das Bordas: rebate a bola de volta ao rival
+function jcWallHit() {
+  const w = cardsOn() && S.jc.wall, b = S.ball;
+  if (!w || b.vx >= 0 || b.x - BR > w.x + 10 || b.x + BR < w.x || Math.abs(b.y - w.y) > w.h / 2 + BR) return false;
+  b.vx = Math.abs(b.vx); b.x = w.x + 10 + BR;
+  sound.wall(); S.shake = Math.max(S.shake, 8);
+  for (let i = 0; i < 14; i++) S.parts.push({ x: b.x, y: b.y, vx: rnd(40, 260), vy: rnd(-200, 200), life: rnd(0.2, 0.5), col: '#00e5ff', s: rnd(2, 4) });
+  return true;
+}
+// Macro: a bola ia passar; ela volta do meio do campo rumo ao rival
+function jcMacro() {
+  if (!ready('macro')) return false;
+  const b = S.ball, aw = isAw('macro');
+  fire('macro', 'REPETIR!!');
+  b.x = W / 2; b.y = clamp(b.y, BR, H - BR); b.vx = Math.abs(b.vx);
+  if (aw) spike(S.mult * 0.3);
+  S.trail = []; drama();
+  return true;
+}
+function jcPoint() {
+  if (!eqd('contse')) return;
+  const aw = isAw('contse');
+  S.p2.size = Math.max(0.7, S.p2.size - (aw ? 0.1 : 0.06));
+  if (aw) S.p1.size = Math.min(1, S.p1.size + 0.1);
+  fire('contse', 'CONTAGEM!!');
+}
+function drawCards() {
+  if (!cardsOn()) return;
+  const j = S.jc, b = S.ball;
+  if (j.wall) {
+    const w = j.wall, a = clamp(w.t / 0.4, 0, 1) * clamp((w.max - w.t) / 0.15, 0, 1);
+    cx.save(); cx.globalAlpha = a;
+    for (let y = w.y - w.h / 2; y < w.y + w.h / 2 - 1; y += 27) { cx.fillStyle = 'rgba(0,229,255,.55)'; cx.fillRect(w.x, y + 1, 10, Math.min(25, w.y + w.h / 2 - y - 1)); }
+    cx.restore();
+  }
+  const pred = j.pred || (eqd('formatacao') && isAw('formatacao') && S.mult >= 4);
+  if (pred && b.vx < 0 && S.phase === 'play') {
+    const pts = predictPath(LX + PW);
+    cx.save(); cx.strokeStyle = 'rgba(0,229,255,.7)'; cx.lineWidth = 3; cx.setLineDash([10, 10]);
+    cx.beginPath(); pts.forEach((p, i) => i ? cx.lineTo(p.x, p.y) : cx.moveTo(p.x, p.y)); cx.stroke();
+    const e = pts[pts.length - 1]; cx.setLineDash([]); cx.beginPath(); cx.arc(e.x, e.y, 14, 0, 7); cx.stroke();
+    cx.restore();
+  }
+  for (const d of j.decoys) {
+    ballDraw(d.x, d.y, b.color, 14 + S.mult * 4);
+  }
+  if (j.slow > 0) { cx.save(); cx.strokeStyle = '#9fe8ff'; cx.lineWidth = 3; cx.globalAlpha = 0.8; cx.beginPath(); cx.arc(b.x, b.y, BR + 10 + Math.sin(S.t * 20) * 3, 0, 7); cx.stroke(); cx.restore(); }
+}
+// barra das 3 cartas com anel de recarga
+let cbarIds = '';
+let cbarOn = null, golpeOn = null;
+function cbar() {
+  // só mexe no DOM quando algo muda (cada mudança no DOM custa no celular)
+  const on = cardsOn() && S.phase !== 'menu', g = on && eqd('enter');
+  if (on !== cbarOn) { cbarOn = on; document.body.classList.toggle('cards', on); }
+  if (g !== golpeOn) { golpeOn = g; $('bGolpe').hidden = !g; }
+  if (!on) return;
+  const ids = S.deck.eq.slice(0, 3); while (ids.length < 3) ids.push('vazia');
+  const key = ids.join() + ids.map(isAw).join();
+  const box = $('cbar');
+  if (key !== cbarIds) {
+    cbarIds = key; box.innerHTML = '';
+    ids.forEach(id => {
+      const el = document.createElement('div'); el.className = 'cs' + (id === 'vazia' ? ' empty' : '') + (isAw(id) ? ' aw' : '') + (id === 'enter' ? ' act' : '');
+      el.dataset.id = id; el.innerHTML = '<i></i><b></b>'; el.querySelector('b').textContent = id === 'vazia' ? 'VAZIA' : CARDS[id].nome;
+      if (id === 'enter') el.addEventListener('pointerdown', e => { e.preventDefault(); golpe(); });
+      box.append(el);
+    });
+  }
+  for (const el of box.children) {
+    const id = el.dataset.id, c = CARDS[id], left = S.jc.cd[id] > 0 ? S.jc.cd[id] : 0;
+    const p = id === 'vazia' ? 100 : c.cd ? Math.round(100 * (1 - left / (id === 'macro' && isAw(id) ? 15 : c.cd))) : 100;
+    const st = p + (id !== 'vazia' && left <= 0 ? 'r' : '');
+    if (el.st !== st) { el.st = st; el.style.setProperty('--p', p + '%'); el.classList.toggle('ready', id !== 'vazia' && left <= 0); }
+  }
+}
+// XP no fim do duelo; devolve o texto para a tela final
+function cardsXp(win) {
+  if (!cardsOn() || !S.deck.eq.length) return '';
+  const out = [];
+  for (const id of S.deck.eq) {
+    const before = S.deck.own[id] || 0, gain = 2 * (S.jc.n[id] || 0) + (win ? 10 : 4);
+    S.deck.own[id] = before + gain;
+    out.push(CARDS[id].nome + ' +' + gain + ' XP' + (before < XP_AWAKE && before + gain >= XP_AWAKE ? ' (DESPERTOU! ★)' : ''));
+  }
+  saveDeck();
+  return 'Cartas: ' + out.join(' · ') + '.';
+}
+// recompensa da vitória: 1ª vez escolhe entre as básicas; depois a do rival + 2 sorteadas
+function makeOffer() {
+  const own = S.deck.own;
+  if (!owned().length) return BASIC.slice();
+  const list = [], rc = RIVAL_CARD[S.opp.id];
+  if (rc && own[rc] === undefined) list.push(rc);
+  const pool = shuffle(Object.keys(CARDS).filter(id => id !== 'vazia' && id !== 'tabela' && own[id] === undefined && id !== rc));
+  while (list.length < 3 && pool.length) list.push(pool.pop());
+  return list;
+}
+function cardEl(id, extra) {
+  const c = CARDS[id], el = document.createElement('button'), xp = S.deck.own[id] || 0;
+  el.type = 'button'; el.className = 'cc' + (isAw(id) ? ' aw' : '') + (extra || '');
+  const h = document.createElement('h3'); h.textContent = c.nome;
+  const p = document.createElement('p'); p.textContent = isAw(id) ? c.aw : c.base;
+  const sm = document.createElement('small'); sm.textContent = (c.g === 'botao' ? 'Ativa no GOLPE' : c.g === 'ponto' ? 'A cada ponto seu' : 'Passiva') + (c.cd ? ' · recarga ' + c.cd + ' s' : '') + (S.deck.own[id] !== undefined ? ' · ' + Math.min(xp, XP_AWAKE) + '/' + XP_AWAKE + ' XP' : '');
+  const bar = document.createElement('div'); bar.className = 'xp'; bar.innerHTML = '<span></span>'; bar.firstChild.style.width = Math.min(100, xp / XP_AWAKE * 100) + '%';
+  el.append(h, p, sm, bar);
+  return el;
+}
+let cardMode = null, cardSel = [];
+function openPick() {
+  cardMode = 'pick'; cardSel = []; S.phase = 'cards';
+  $('cTitle').textContent = 'ESCOLHA UMA CARTA';
+  $('cSub').textContent = !owned().length ? 'Primeira vitória! Escolha sua primeira função.' : 'A função do rival derrotado e mais duas sorteadas.';
+  fillGrid(S.offer, ' new', 1); $('cGo').textContent = '▶ PEGAR CARTA';
+  show('cards');
+}
+function openEquip() {
+  cardMode = 'equip'; S.phase = 'cards';
+  const own = owned(); cardSel = S.deck.eq.filter(id => own.includes(id)).slice(0, 3);
+  $('cTitle').textContent = 'EQUIPE 3 CARTAS';
+  $('cSub').textContent = 'Só as cartas equipadas ganham XP. Com ' + XP_AWAKE + ' XP a carta desperta ★.';
+  fillGrid(own, '', 3); $('cGo').textContent = '▶ DUELAR';
+  show('cards');
+}
+function fillGrid(ids, extra, max) {
+  const g = $('cGrid'); g.innerHTML = '';
+  ids.forEach(id => {
+    const el = cardEl(id, extra); el.setAttribute('aria-pressed', cardSel.includes(id));
+    el.addEventListener('click', () => {
+      sound.click();
+      if (cardSel.includes(id)) cardSel = cardSel.filter(x => x !== id);
+      else { if (cardSel.length >= max) cardSel.shift(); cardSel.push(id); }
+      g.querySelectorAll('.cc').forEach((b, i) => b.setAttribute('aria-pressed', cardSel.includes(ids[i])));
+      cardGo();
+    });
+    g.append(el);
+  });
+  cardGo();
+}
+function cardGo() { $('cGo').disabled = cardMode === 'pick' ? cardSel.length !== 1 : cardSel.length !== Math.min(3, owned().length); $('cGo').style.opacity = $('cGo').disabled ? 0.45 : 1; }
+$('cGo').addEventListener('click', () => {
+  if ($('cGo').disabled) return;
+  if (cardMode === 'pick') {
+    const id = cardSel[0]; S.deck.own[id] = 0; S.offer = null;
+    if (owned().length <= 3) S.deck.eq = owned();
+    saveDeck(); beforeDuel();
+  } else { S.deck.eq = cardSel.slice(); saveDeck(); startMatch(); }
+});
+// antes de cada duelo da campanha: pegar a carta da vitória e, com mais de 3, equipar
+function beforeDuel() {
+  if (S.mode === 'camp' && S.offer && S.offer.length) return openPick();
+  if (S.mode === 'camp' && owned().length > 3) return openEquip();
+  startMatch();
+}
+function loadDeck() {
+  try {
+    const v = JSON.parse(localStorage.getItem(DECK_KEY));
+    if (v && v.own) {
+      const own = {}; for (const k in v.own) if (CARDS[k] && k !== 'vazia') own[k] = Math.max(0, Number(v.own[k]) || 0);
+      return { own, eq: (v.eq || []).filter(k => own[k] !== undefined).slice(0, 3) };
+    }
+  } catch (e) {}
+  return { own: {}, eq: [] };
+}
+function saveDeck() { try { localStorage.setItem(DECK_KEY, JSON.stringify(S.deck)); } catch (e) {} }
+
+/* ======================= TELAS E FIM ======================= */
+function slam(card) { card.classList.remove('slam'); void card.offsetWidth; card.classList.add('slam'); }
+function setSide(duoId, porId, who) {
+  $(duoId).classList.toggle('flip', who === 'p2');
+  $(porId).src = purl(CHARS[who].id);
+}
+function endGame(winner) {
+  S.phase = 'over'; sound.play('menu');
+  setSide('overDuo', 'overPor', winner);
+  const human = S.mode === '2p' || winner === 'p1';
+  $('overTitle').textContent = S.mode !== '2p' ? (winner === 'p1' ? 'VITÓRIA!' : 'DERROTA...') : (winner === 'p1' ? 'J1 VENCEU!' : 'J2 VENCEU!');
+  $('overWho').textContent = CHARS[winner].name + ' venceu o duelo.';
+  $('overTaunt').textContent = winner === 'p1' ? pick(JOTARO_WIN_TAUNTS) + (S.mode !== '2p' ? '  ' + S.opp.name + ': "' + S.opp.lose + '"' : '') : pick(S.opp.taunts);
+  $('oScore').textContent = dots(S.p1) + ' × ' + dots(S.p2);
+  $('oPts').textContent = S.mode !== '2p' ? S.p1.pts : S.p1.pts + ' · ' + S.p2.pts;
+  $('oSpd').textContent = S.maxMult.toFixed(1) + 'x';
+  // botões conforme o modo: na campanha, vencer abre o próximo duelo
+  const last = S.campIdx >= ROSTER.length - 1;
+  if (S.campaign && winner === 'p1') {
+    S.next = last ? 'restart' : 'next';
+    $('bAgain').textContent = last ? 'JOGAR DE NOVO' : 'PRÓXIMO DUELO ▶';
+    if (last) { $('overTitle').textContent = 'CAMPEÃO DA ACADEMIA!'; saveCamp(0); resetBalls(); }
+    else {
+      saveCamp(S.campIdx + 1);
+      // o JoJo leva as bolas que tem agora para o próximo duelo (até MAX_BALLS)
+      S.jj.cur = clamp(S.p1.balls, 1, MAX_BALLS);
+      saveBalls();
+      const msg = S.p1.balls > MAX_BALLS ? 'Você leva ' + MAX_BALLS + ' bolas (o máximo) para o próximo duelo.' : 'Você leva ' + S.jj.cur + (S.jj.cur === 1 ? ' bola' : ' bolas') + ' para o próximo duelo.';
+      $('overWho').textContent += ' ' + msg;
+    }
+  } else { S.next = 'retry'; $('bAgain').textContent = S.campaign ? 'TENTAR DE NOVO' : 'REVANCHE ÉPICA'; }
+  // cartas: XP das equipadas e a recompensa da vitória (escolhida antes do próximo duelo)
+  if (cardsOn()) {
+    const xp = cardsXp(winner === 'p1');
+    if (winner === 'p1') { S.offer = makeOffer(); if (S.offer.length) $('bAgain').textContent = 'ESCOLHER CARTA ▶'; }
+    if (xp) $('overWho').textContent += ' ' + xp;
+  }
+  dramaEnd(); betUI(''); $('cv').classList.add('sepia');
+  show('over'); slam($('overCard'));
+}
+function pauseGame() {
+  if (!['play', 'serve', 'coin', 'bet'].includes(S.phase)) return;
+  S.prev = S.phase; S.phase = 'paused'; show('pause'); sound.play('menu');
+}
+function resumeGame() {
+  if (S.phase !== 'paused') return;
+  S.phase = S.prev || 'play'; show(null); sound.play('battle');
+}
+function toMenu() { campText(); betUI(''); S.coin = null; S.betSt = null; S.phase = 'menu'; $('cv').classList.remove('sepia'); show('menu'); sound.play('menu'); }
+
+/* ======================= ATUALIZAÇÃO ======================= */
+function movePaddles(dt) {
+  const half = PH / 2;
+  const up1 = keys.has('w') || btn.p1u || (S.mode !== '2p' && keys.has('arrowup'));
+  const dn1 = keys.has('s') || btn.p1d || (S.mode !== '2p' && keys.has('arrowdown'));
+  movePlayer(S.p1, up1, dn1, dt);
+  if (S.mode === '2p') {
+    movePlayer(S.p2, keys.has('arrowup') || btn.p2u, keys.has('arrowdown') || btn.p2d, dt);
+  } else {
+    const ai = aiP(), b = S.ball, v = aiView();
+    const tracking = S.phase === 'play' && b.vx > 0 && b.x > W * ai.start;
+    const ty = tracking ? v.y + S.aiErr : H / 2;
+    const sp = (tracking ? ai.speed : ai.speed * 0.35) * (cardsOn() && S.jc.slowOpp > 0 ? 0.4 : 1);
+    const d = ty - S.p2.y;
+    if (Math.abs(d) > ai.dead) S.p2.y += Math.sign(d) * Math.min(Math.abs(d), sp * arenaZ() * dt);
+  }
+  S.p1.y = clamp(S.p1.y, half * p1Size(), H - half * p1Size());
+  S.p2.y = clamp(S.p2.y, half * S.p2.size, H - half * S.p2.size);
+}
+function movePlayer(p, up, dn, dt) {
+  if (p.target !== null) {
+    const d = p.target - p.y;
+    p.y += Math.sign(d) * Math.min(Math.abs(d), 1400 * arenaZ() * dt);
+  } else if (up !== dn) p.y += (up ? -1 : 1) * 640 * arenaZ() * dt;
+}
+// estica/encolhe a arena em volta do centro: a raquete da esquerda fica presa à borda esquerda,
+// a da direita à borda direita, e o que está em jogo anda junto para o centro continuar no meio
+function arenaStep(dt) {
+  const target = BASE_W * Math.min(ARENA_MAX, 1 + ARENA_K * (S.mult - 1));
+  const nw = W + (target - W) * Math.min(1, dt * ARENA_RATE);
+  const dx = (nw - W) / 2;
+  if (Math.abs(dx) < 1e-4) return;
+  W = nw; RX = W - 30 - PW;
+  S.ball.x += dx;
+  for (const t of S.trail) t.x += dx;
+  if (S.pw.decoy) S.pw.decoy.x += dx;
+  if (S.jc) for (const d of S.jc.decoys) d.x += dx;
+  if (S.drama) S.drama.x += dx;
+}
+function ballStep(h) {
+  const b = S.ball;
+  b.x += b.vx * h; b.y += b.vy * h;
+  if (powersOn()) powerStep(h);
+  if (b.y < BR) { b.y = BR; b.vy = Math.abs(b.vy); wallFx(); }
+  else if (b.y > H - BR) { b.y = H - BR; b.vy = -Math.abs(b.vy); wallFx(); }
+  if (jcWallHit()) return true;
+  if (b.vx < 0 && b.x - BR <= LX + PW && b.x + BR >= LX && Math.abs(b.y - S.p1.y) <= PH * p1Size() / 2 + BR) { paddleHit('l'); return true; }
+  if (b.vx > 0 && b.x + BR >= RX && b.x - BR <= RX + PW && Math.abs(b.y - S.p2.y) <= PH * S.p2.size / 2 + BR) { paddleHit('r'); return true; }
+  if (b.x < -BR * 2) { if (!jcMacro()) scorePoint('p2'); return true; }
+  if (b.x > W + BR * 2) { scorePoint('p1'); return true; }
+  return false;
+}
+function wallFx() {
+  if (powersOn() && S.pw.random) randomBounce();
+  else if (cardsOn() && S.jc.random && S.ball.vx > 0) { randomBounce(); if (S.jc.random.aw) spike(S.mult * rnd(0, 0.4)); }
+  sound.wall(); S.shake = Math.max(S.shake, 2 + S.mult * 0.6);
+  for (let i = 0; i < 6; i++) S.parts.push({ x: S.ball.x, y: S.ball.y, vx: rnd(-160, 160), vy: (S.ball.y < H / 2 ? 1 : -1) * rnd(40, 200), life: rnd(0.2, 0.45), col: S.ball.color, s: rnd(1.5, 3) });
+}
+// remove do próprio array os itens que acabaram (sem criar array novo a cada quadro: menos pausas de limpeza de memória no celular)
+function keep(a, ok) { let n = 0; for (let i = 0; i < a.length; i++) if (ok(a[i])) a[n++] = a[i]; a.length = n; return a; }
+function updateFx(dt) {
+  S.shake = Math.max(0, S.shake - dt * 60);
+  S.flash = Math.max(0, S.flash - dt * 2.4);
+  for (const p of S.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94; p.life -= dt; }
+  keep(S.parts, p => p.life > 0);
+  if (S.parts.length > 320) S.parts.splice(0, S.parts.length - 320);
+  for (const r of S.rings) { r.r += dt * (260 + S.mult * 80); r.life -= dt * 2.2; }
+  keep(S.rings, r => r.life > 0);
+  for (const c of S.cells) c.life -= dt;
+  keep(S.cells, c => c.life > 0);
+  if (S.cells.length > 140) S.cells.splice(0, S.cells.length - 140);
+  S.bolts = Math.max(0, S.bolts - dt);
+  // o cenário só começa a esquentar em 2,5x
+  const hot = (S.phase === 'play' || S.phase === 'serve') ? clamp((S.mult - 2.5) / (MAX_SPEED_MULTIPLIER - 2.5), 0, 1) : 0;
+  if (S.faceFx) { S.faceFx.t -= dt; if (S.faceFx.t <= 0) S.faceFx = null; }
+  if (S.rewind) { S.rewind.t -= dt; if (S.rewind.t <= 0) S.rewind = null; }
+  if (S.banner) { S.banner.t -= dt; if (S.banner.t <= 0) S.banner = null; }
+  if (S.tip) { S.tip.t -= dt; if (S.tip.t <= 0) S.tip = null; }
+  S.heat += (hot - S.heat) * Math.min(1, dt * (hot > S.heat ? 4 : 1.5));
+  if (S.tierFx) { if (S.tierFx.t === 1.4) tierBurst(S.tierFx); S.tierFx.t -= dt; if (S.tierFx.t <= 0) S.tierFx = null; }
+  for (const w of S.words) { w.life -= dt; w.y += w.vy * dt; }
+  keep(S.words, w => w.life > 0);
+  if ((S.combo >= 8 || S.heat > 0.15) && S.phase === 'play' && Math.random() < Math.min(0.95, S.combo * 0.04 + S.heat * 0.9)) S.streaks.push({ x: W + 20, y: rnd(0, H), len: rnd(60, 220), v: rnd(1400, 2600), dir: S.ball.vx > 0 ? -1 : 1 });
+  for (const s of S.streaks) s.x -= s.v * dt;
+  keep(S.streaks, s => s.x + s.len > -20);
+  if (S.streaks.length > 70) S.streaks.splice(0, S.streaks.length - 70);
+}
+function update(dt) {
+  S.t += dt;
+  if (S.hitstop > 0) {
+    // tudo congela: raquetes, bola e quase todo efeito
+    S.hitstop -= dt; updateFx(dt * 0.08);
+    if (S.hitstop <= 0) releaseBurst();
+    return;
+  }
+  themeStep(dt);
+  if (S.pw.stop > 0 && S.phase === 'play') { timeStopStep(dt); return; }
+  if (S.phase === 'boom') { if (S.boom) boomStep(dt); updateFx(dt); return; }
+  // entre os pontos: moeda e aposta (a bola está parada no centro; as raquetes andam)
+  if (S.phase === 'coin' || S.phase === 'bet') { arenaStep(dt); movePaddles(dt); betStep(dt); updateFx(dt); return; }
+  if (S.drama && S.phase === 'play') dt *= dramaStep(dt);
+  if (S.phase === 'serve' || S.phase === 'play') { arenaStep(dt); movePaddles(dt); }
+  if (S.resumeT > 0 && S.phase === 'play') { S.resumeT -= dt; updateFx(dt); return; }
+  if (S.phase === 'serve') {
+    S.serveT -= dt;
+    if (S.firstServe) { const c = countTxt(); if (c !== S.lastCount) { S.lastCount = c; if (c === 'ENTER!!') sound.tier(3); else sound.click(); } }
+    if (S.serveT <= 0) launch();
+  } else if (S.phase === 'play') {
+    const bdt = dt * jcBallF(dt);  // Congelar Painéis freia só a bola
+    const b = S.ball, dist = Math.hypot(b.vx, b.vy) * bdt, n = Math.max(1, Math.ceil(dist / 6)), h = bdt / n;
+    for (let i = 0; i < n; i++) if (ballStep(h)) break;
+    decoyStep(dt);
+    if (S.pcd > 0) S.pcd -= dt;  // recarga do poder do rival
+    if (S.phase === 'play') jcStep(dt);
+    if (S.pw.camo > 0) S.pw.camo -= dt;
+    if (ballHidden()) S.trail.length = 0; else S.trail.push({ x: b.x, y: b.y });
+    while (S.trail.length > Math.min(70, 8 + S.mult * 8 + S.combo * 0.8)) S.trail.shift();
+    hudSpeed();
+  }
+  updateFx(dt);
+}
+
+/* ======================= CENÁRIO NEON ======================= */
+// Um cenário só (o neon da grade). Os poderes e alguns golpes disparam uma reação (S.react):
+// a grade reacende e o rastro da bola acende as células por onde passa.
+// (Os cenários Mangá, Anime e Pixel foram testados em teste-cenarios.html e ficaram para depois.)
+const THEMES = {
+  neon: { id: 'neon', nome: 'NEON', base: '#05060f', label: 'rgba(0,229,255,.16)', out: 'rgba(2,3,8,.55)',
+    menace: ['#c026d3', '#ffffff'] }
+};
+const INK = '#111111';
+const th = () => THEMES.neon;
+// força da reação a um poder: 1 no disparo, cai até 0
+const reactK = () => S.react ? clamp(S.react.t / S.react.dur, 0, 1) : 0;
+// a grade reacende nos poderes e a partir da 12ª pancada (sem sombra borrada: linha larga apagada + linha fina)
+function neonBack(k) {
+  const g = Math.max(k, S.combo >= 12 ? 0.35 : 0);
+  if (g <= 0) return;
+  const vy0 = viewY0() - 40, vy1 = H - viewY0() + 40, gy0 = Math.floor(vy0 / 27) * 27;
+  cx.beginPath();
+  for (let x = 0; x <= W; x += 48) { cx.moveTo(x + 0.5, vy0); cx.lineTo(x + 0.5, vy1); }
+  for (let y = gy0; y <= vy1; y += 27) { cx.moveTo(-60, y + 0.5); cx.lineTo(W + 60, y + 0.5); }
+  cx.strokeStyle = 'rgba(0,229,255,' + (0.12 * g) + ')'; cx.lineWidth = 5; cx.stroke();
+  cx.strokeStyle = 'rgba(0,229,255,' + (0.45 * g) + ')'; cx.lineWidth = 1.5; cx.stroke();
+}
+// rastro de células: a bola acende cada célula nova por onde passa
+let lastCell = '';
+// Bola Fantasma (Pégaso): a bola some no meio do caminho; nada pode revelar o trajeto
+function ballHidden() { const b = S.ball; return powersOn() && S.pw.hide && b.vx < 0 && b.x > W * 0.2 && b.x < W * 0.74; }
+function neonTrail() {
+  if (S.phase !== 'play' || (!S.react && S.combo < 12) || ballHidden()) return;
+  const b = S.ball, c = Math.floor(b.x / 48), r = Math.floor(b.y / 27), key = c + ',' + r;
+  if (key === lastCell) return;
+  lastCell = key;
+  S.cells.push({ c, r, life: 1, col: b.color, tr: true });
+
+}
+// contraste: em quadro de impacto claro, texto claro vira tinta escura
+let LIGHT = false;
+function lum(c) {
+  if (!c) return 0;
+  let r, g, b;
+  if (c[0] === '#') { let h = c.slice(1); if (h.length === 3) h = h.split('').map(x => x + x).join(''); const n = parseInt(h.slice(0, 6), 16); r = n >> 16 & 255; g = n >> 8 & 255; b = n & 255; }
+  else { const m = c.match(/[\d.]+/g); if (!m) return 0; [r, g, b] = m.map(Number); }
+  return (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+}
+function swapScene(dur) {
+  if (S.phase === 'menu') return;
+  if (S.react) { S.react.t = Math.max(S.react.t, dur); S.react.dur = Math.max(S.react.dur, dur); return; }
+  S.react = { t: dur, dur };
+}
+function themeStep(dt) {
+  if (S.react && (S.react.t -= dt) <= 0) S.react = null;
+  neonTrail();
+}
+// cabeçalho: só mexe no DOM quando o valor muda (cada mudança no DOM custa no celular)
+let lvShown = -1, rallyShown = '', sbarShown = -1;
+function themeHud() {
+  const lv = S.phase === 'menu' ? 0 : S.mult >= 4 ? 2 : S.mult >= 2 ? 1 : 0;
+  if (lv !== lvShown) { lvShown = lv; document.querySelector('.fm').dataset.lv = lv; }
+  const r = S.combo >= 2 && (S.phase === 'play' || S.phase === 'serve') ? '×' + S.combo : '';
+  if (r !== rallyShown) { rallyShown = r; $('rally').classList.toggle('on', !!r); if (r) $('rallyN').textContent = r; }
+  const sb = S.phase === 'menu' ? 0 : Math.round(clamp((S.mult - 1) / (MAX_SPEED_MULTIPLIER - 1), 0, 1) * 100);
+  if (sb !== sbarShown) { sbarShown = sb; $('sbarFill').style.width = sb + '%'; }
+}
+
+/* ======================= DESENHO RÁPIDO (imagens prontas) ======================= */
+// Brilho borrado (shadowBlur) é o efeito mais caro do canvas no celular. Em vez dele, o brilho
+// é desenhado uma vez numa imagem pequena e só copiado a cada quadro.
+const GLOW = {};
+function glowImg(col) {
+  if (!GLOW[col]) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, hexA(col, 0.9)); gr.addColorStop(0.25, hexA(col, 0.45)); gr.addColorStop(1, hexA(col, 0));
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    GLOW[col] = c;
+  }
+  return GLOW[col];
+}
+// brilho redondo de raio r em volta de (x, y)
+function glowAt(x, y, col, r) { cx.drawImage(glowImg(col), x - r, y - r, r * 2, r * 2); }
+// textos com contorno usados toda hora (ゴ, multiplicador gigante): desenhados uma vez e reaproveitados
+const TXT = {}; let txtCount = 0;
+function txtImg(txt, size, col, stroke, font) {
+  const key = txt + '|' + size + '|' + col + '|' + stroke + '|' + (font || '');
+  let c = TXT[key];
+  if (!c) {
+    if (++txtCount > 80) { for (const k in TXT) delete TXT[k]; txtCount = 1; }
+    const sw = stroke ? Math.max(5, size * 0.14) : 0, f = font || '900 ' + size + 'px Bangers, "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", Impact, sans-serif';
+    const m = document.createElement('canvas').getContext('2d'); m.font = f;
+    const w = Math.ceil(m.measureText(txt).width + sw * 2 + 8), h = Math.ceil(size * 1.4 + sw * 2);
+    c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; c.w = w; c.h = h;
+    const g = c.getContext('2d'); g.scale(2, 2); g.font = f; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    if (stroke) { g.lineWidth = sw; g.strokeStyle = stroke; g.strokeText(txt, w / 2, h / 2); }
+    g.fillStyle = col; g.fillText(txt, w / 2, h / 2);
+    TXT[key] = c;
+  }
+  return c;
+}
+function txtDraw(txt, x, y, size, col, rot, alpha, stroke, font) {
+  const c = txtImg(txt, size, col, stroke, font);
+  cx.save(); cx.globalAlpha = alpha; cx.translate(x, y); if (rot) cx.rotate(rot);
+  cx.drawImage(c, -c.w / 2, -c.h / 2, c.w, c.h); cx.restore();
+}
+// se as fontes chegarem depois, refaz os textos prontos com a fonte certa
+if (document.fonts) document.fonts.addEventListener('loadingdone', () => { for (const k in TXT) delete TXT[k]; txtCount = 0; });
+
+/* ======================= DESENHO ======================= */
+// ---- MENSAGENS: ficam POR BAIXO da bola e das raquetes; se a bola passar por cima, a mensagem é cortada ----
+const CUT_T = 0.5;   // segundos que as duas metades levam para sumir depois do corte
+// m: objeto da mensagem (guarda o estado do corte); box: [centro x, centro y, meia largura, meia altura]; fn(alfa): desenha a mensagem
+function msg(m, box, fn) {
+  if (!m || m.gone) return;
+  const b = S.ball;
+  if (m.born === undefined) m.born = S.t;
+  if (!m.cut) {
+    const inside = S.phase === 'play' && S.hitstop <= 0 && Math.abs(b.x - box[0]) < box[2] && Math.abs(b.y - box[1]) < box[3];
+    // só corta quando a bola ENTRA na mensagem (não quando ela nasce em cima da bola)
+    if (inside && m.out && S.t - m.born > 0.2) {
+      const sp = Math.hypot(b.vx, b.vy) || 1;
+      m.cut = { x: b.x, y: b.y, dx: b.vx / sp, dy: b.vy / sp, t0: S.t };
+    }
+    m.out = !inside;
+    if (!m.cut) { fn(1); return; }
+  }
+  const c = m.cut, age = S.t - c.t0, f = 1 - age / CUT_T;
+  if (f <= 0) { m.gone = true; return; }
+  const nx = -c.dy, ny = c.dx, sep = 10 + age * 120, L = 3000;
+  for (const s of [-1, 1]) {
+    cx.save();
+    cx.beginPath();
+    cx.moveTo(c.x - c.dx * L, c.y - c.dy * L); cx.lineTo(c.x + c.dx * L, c.y + c.dy * L);
+    cx.lineTo(c.x + c.dx * L + nx * s * L, c.y + c.dy * L + ny * s * L); cx.lineTo(c.x - c.dx * L + nx * s * L, c.y - c.dy * L + ny * s * L);
+    cx.closePath(); cx.clip();
+    // as metades se separam e escorregam ao longo do corte
+    cx.translate(nx * s * sep + c.dx * s * sep * 0.4, ny * s * sep + c.dy * s * sep * 0.4);
+    fn(f);
+    cx.restore();
+  }
+  // risco do corte
+  if (age < 0.2) {
+    const a = 1 - age / 0.2;
+    cx.save(); cx.globalAlpha = a; cx.strokeStyle = '#ffffff'; cx.lineWidth = 2 + 4 * a; cx.lineCap = 'round';
+    cx.beginPath(); cx.moveTo(c.x - c.dx * (box[2] + 40), c.y - c.dy * (box[2] + 40)); cx.lineTo(c.x + c.dx * (box[2] + 40), c.y + c.dy * (box[2] + 40)); cx.stroke();
+    cx.restore();
+  }
+}
+// tamanho de um texto de efeito (para saber quando a bola passa por cima)
+function sfxBox(txt, x, y, size, sc) {
+  const c = txtImg(txt, Math.round(size), '#fff', '#000'); sc = sc || 1;
+  return [x, y, c.w / 2 * 0.9 * sc, c.h / 2 * 0.55 * sc];
+}
+// câmera do quadro: tremor e zoom do impacto (aplicada duas vezes: no cenário e na camada de cima)
+let camQ = [0, 0];
+function applyCam(imp, k) {
+  cx.translate(camQ[0], camQ[1]);
+  if (imp) { const z = 1 + Math.min(0.16, 0.02 + k * 0.012); cx.translate(imp.x, imp.y); cx.scale(z, z); cx.translate(-imp.x, -imp.y); }
+}
+function draw() {
+  // arena elástica: fundo escuro na tela toda, depois a câmera se afasta (Z) e centraliza na vertical
+  cx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+  cx.fillStyle = '#020308'; cx.fillRect(0, 0, BASE_W, H);
+  const zs = scale / arenaZ(), zoff = (H - H / arenaZ()) / 2 * scale;
+  cx.setTransform(zs * dpr, 0, 0, zs * dpr, 0, zoff * dpr);
+  const b = S.ball, k = S.combo, imp = S.hitstop > 0 ? S.impact : null, heat = S.heat;
+  const T = THEMES.neon; LIGHT = false;
+  // cenário que esquenta: azul-noite → roxo → vinho → brasa → dourado
+  const bgC = ramp(BG_STOPS, heat), pulse = heat > 0.45 ? 0.5 + 0.5 * Math.sin(S.t * (4 + heat * 10)) : 0;
+  const g0 = cx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, W * 0.7);
+  g0.addColorStop(0, rgb(bgC, 1 + pulse * heat * 0.5)); g0.addColorStop(1, rgb(bgC, 0.35));
+  // o cenário cobre a tela toda (também acima e abaixo da arena quando a câmera se afasta)
+  cx.fillStyle = T.base; fillView();
+  cx.fillStyle = g0; fillView();
+  neonBack(reactK());
+  const gridC = ramp(GRID_STOPS, heat);
+  // tremor: pancadas + um tremor contínuo que cresce com a velocidade
+  const rumble = S.phase === 'play' ? heat * heat * 8 : 0, q = (S.shake > 0 || rumble > 0) && !imp ? S.shake + rumble : 0;
+  camQ = [rnd(-1, 1) * q, rnd(-1, 1) * q];
+  cx.save(); applyCam(imp, k);
+  // grade neon
+  const vy0 = viewY0() - 40, vy1 = H - viewY0() + 40, gy0 = Math.floor(vy0 / 27) * 27;
+  cx.strokeStyle = rgb(gridC, 0.09 + heat * 0.16 + pulse * heat * 0.08); cx.lineWidth = 1;
+  cx.beginPath();
+  for (let x = 0; x <= W; x += 48) { cx.moveTo(x + 0.5, vy0); cx.lineTo(x + 0.5, vy1); }
+  for (let y = gy0; y <= vy1; y += 27) { cx.moveTo(-60, y + 0.5); cx.lineTo(W + 60, y + 0.5); }
+  cx.stroke();
+  // fora da arena: a grade continua, mais apagada; as paredes de cima e de baixo ficam marcadas
+  if (vy0 < -40) {
+    cx.fillStyle = T.out; cx.fillRect(-60, vy0 - 40, W + 120, -vy0 + 40); cx.fillRect(-60, H, W + 120, vy1 - H + 40);
+    cx.strokeStyle = rgb(gridC, 0.5 + heat * 0.4); cx.lineWidth = 3;
+    cx.beginPath(); cx.moveTo(-60, 0); cx.lineTo(W + 60, 0); cx.moveTo(-60, H); cx.lineTo(W + 60, H); cx.stroke();
+  }
+  // células acesas; as do rastro da bola acendem mais forte, com contorno claro no lugar do brilho borrado
+  let edge = false;
+  for (const c of S.cells) {
+    cx.globalAlpha = clamp(c.life, 0, 1) * (c.tr ? 0.7 : 0.35); cx.fillStyle = c.col;
+    cx.fillRect(c.c * 48 + 1, c.r * 27 + 1, 46, 25);
+    if (c.tr && c.life > 0.45) edge = true;
+  }
+  if (edge) {
+    // contornos das células recém-acesas num caminho só
+    cx.globalAlpha = 0.6; cx.strokeStyle = '#ffffff'; cx.lineWidth = 1.5; cx.beginPath();
+    for (const c of S.cells) if (c.tr && c.life > 0.45) cx.rect(c.c * 48 + 2, c.r * 27 + 2, 44, 23);
+    cx.stroke();
+  }
+  cx.globalAlpha = 1;
+  if (S.faceFx && powersOn()) drawFaces();
+  // linha central
+  cx.strokeStyle = rgb(gridC, 0.45 + heat * 0.3); cx.setLineDash([16, 18]); cx.lineWidth = 3;
+  cx.beginPath(); cx.moveTo(W / 2, 0); cx.lineTo(W / 2, H); cx.stroke(); cx.setLineDash([]);
+  // multiplicador gigante + contador de pancadas (imagens prontas: só refaz quando o número muda)
+  if (S.phase !== 'menu') {
+    const mc = S.mult >= 4 ? 'rgba(255,26,140,.12)' : S.mult >= 2 ? 'rgba(255,159,26,.1)' : 'rgba(255,210,63,.05)';
+    txtDraw(S.mult.toFixed(1) + 'x', W / 2, H / 2 + 10, 160, mc, 0, 1, null, '160px Bangers, Impact, sans-serif');
+    if (k >= 4) txtDraw(k + ' PANCADAS', W / 2, H / 2 + 100, 34, '#ffffff', 0, Math.min(0.35, 0.08 + k * 0.025), null, '34px Bangers, Impact, sans-serif');
+  }
+  // riscos de velocidade (a partir da 4ª pancada)
+  if (S.streaks.length) {
+    cx.lineWidth = Math.min(4, 1 + k * 0.2); cx.strokeStyle = hexA('#ffffff', Math.min(0.4, 0.1 + k * 0.02));
+    cx.beginPath();
+    for (const s of S.streaks) { const x = s.dir < 0 ? s.x : W - s.x; cx.moveTo(x, s.y); cx.lineTo(x + s.len * (s.dir < 0 ? 1 : -1), s.y); }
+    cx.stroke();
+  }
+  // ===== camada das MENSAGENS (por baixo do rastro, da bola e das raquetes) =====
+  const hidden = ballHidden();
+  if (S.mult >= 2.5 && (S.phase === 'play' || S.phase === 'serve') && !imp) menace();
+  for (const w of S.words) {
+    const al = clamp(w.life * 1.5, 0, 1);
+    msg(w, sfxBox(w.txt, w.x, w.y, w.size), f => sfxText(w.txt, w.x, w.y, w.size, w.col, w.rot, al * f, '#000'));
+    if (w.gone) w.life = 0;
+  }
+  if (S.tierFx && !imp && !S.tierFx.gone) {
+    const fx = S.tierFx, a = clamp(fx.t / 0.5, 0, 1), sc = 1 + Math.max(0, fx.t - 1.1) * 2;
+    msg(fx, [W / 2, H / 2 + 5, 260 * sc, 100 * sc], f => {
+      cx.save(); cx.translate(W / 2, H / 2 - 10); cx.scale(sc, sc);
+      sfxText(fx.tier + 'x!!', 0, -20, 120, fx.col, -0.06, a * f, '#05060f');
+      sfxText(fx.txt, 0, 70, 52, '#ffffff', 0.05, a * f, '#05060f');
+      cx.restore();
+    });
+  }
+  if (S.banner) {
+    const bn = S.banner, a = clamp(bn.t / 0.4, 0, 1);
+    msg(bn, sfxBox(bn.txt, W / 2, H / 2 - 40, 54), f => sfxText(bn.txt, W / 2, H / 2 - 40, 54, '#ffc23a', -0.04, a * f, '#05060f'));
+    if (bn.gone) S.banner = null;
+  }
+  if (S.faceFx && powersOn() && !S.faceFx.gone) {
+    const fc = S.faceFx, a = clamp(fc.t / 0.4, 0, 1) * clamp((2.2 - fc.t) / 0.2, 0, 1);
+    msg(fc, sfxBox(fc.formula, W / 2, 78, 52), f => sfxText(fc.formula, W / 2, 78, 52, fc.col || S.opp.col, -0.04, a * f, '#05060f'));
+  }
+  drawCoin();
+  if (powersOn() && S.pw.stop > 0) {
+    sfxText('O TEMPO PAROU!!', W / 2, 70, 64, '#ffc23a', -0.05, 1, '#000');
+    sfxText('TEMPO PARADO', W / 2, H - 56, 30, '#ffffff', 0, 0.9, '#000');
+  }
+  if (powersOn() && S.phase !== 'menu') {
+    txtDraw((S.campaign ? 'DUELO ' + (S.campIdx + 1) + '/' + ROSTER.length + ' · ' : '') + S.opp.name + ' ' + S.opp.stand + (S.subPower ? ' + ' + PNAME[S.subPower] : ''),
+      W / 2, H - 14, 13, 'rgba(255,255,255,.4)', 0, 1, null, '700 13px "Chakra Petch", sans-serif');
+  }
+  if (S.phase === 'serve' || (S.phase === 'play' && S.resumeT > 0)) {
+    const txt = S.phase === 'play' ? 'VAI!' : S.firstServe ? countTxt() : S.serveT > 0.55 ? 'PRONTO?' : 'DUELO!';
+    sfxText(txt, W / 2, H / 2 - 110, 54, '#ffd23f', 0, 1, '#2a0f45');
+  }
+  // aposta do ponto, embaixo do centro, durante o saque
+  if (S.bet && S.phase === 'serve') sfxText('APOSTA: ' + S.bet.n + (S.bet.n === 1 ? ' BOLA' : ' BOLAS'), W / 2, H / 2 + 110, 34, '#ffd23f', 0, 1, '#2a0f45');
+  if (hidden && Math.random() < 0.12) sfxText('?', b.x + rnd(-90, 90), b.y + rnd(-90, 90), 24, '#9b7bff', rnd(-0.2, 0.2), 0.35, '#000');
+  // ===== efeitos de jogo: ondas, campo trocado, rastro, fagulhas =====
+  for (const r of S.rings) {
+    cx.globalAlpha = clamp(r.life, 0, 1); cx.strokeStyle = r.col; cx.lineWidth = r.w;
+    cx.beginPath(); cx.arc(r.x, r.y, r.r, 0, 7); cx.stroke();
+  }
+  cx.globalAlpha = 1;
+  // Camuflagem (Kaio): o campo troca de cor e a sua raquete some no fundo
+  const camo = powersOn() ? S.pw.camo : 0;
+  if (camo > 0) { cx.save(); cx.globalCompositeOperation = 'difference'; cx.fillStyle = hexA('#ff1a8c', 0.4 * Math.min(1, camo)); fillView(); cx.restore(); }
+  if (S.rewind) {
+    const r = S.rewind; cx.save(); cx.globalAlpha = clamp(r.t, 0, 1); cx.strokeStyle = '#ff1a8c'; cx.lineWidth = 4; cx.setLineDash([12, 10]);
+    cx.beginPath(); cx.moveTo(r.x1, r.y1); cx.lineTo(r.x2, r.y2); cx.stroke(); cx.restore();
+  }
+  // rastro em faixa de luz: mais longo, mais largo e mais brilhante com a velocidade
+  const tr = S.trail, wMax = BR * 2 * (1 + heat * 1.8 + Math.min(0.6, k * 0.04));
+  if (tr.length > 1 && !hidden) {
+    // no máximo ~16 pedaços, qualquer que seja o comprimento do rastro
+    const bcol = b.color, step = Math.max(1, Math.ceil(tr.length / 16));
+    cx.save(); cx.globalCompositeOperation = 'lighter'; cx.lineCap = 'round';
+    for (let i = step; i < tr.length; i += step) {
+      const f = i / tr.length, a = tr[i - step], c = tr[i];
+      if (Math.abs(a.x - c.x) > W / 2) continue;
+      cx.strokeStyle = hexA(bcol, f * (0.35 + heat * 0.35)); cx.lineWidth = wMax * f;
+      cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(c.x, c.y); cx.stroke();
+    }
+    // miolo branco quente: uma linha só na metade mais nova do rastro
+    if (heat > 0.15) {
+      cx.strokeStyle = 'rgba(255,255,255,' + heat * 0.45 + ')'; cx.lineWidth = wMax * 0.22; cx.lineJoin = 'round'; cx.beginPath();
+      for (let i = tr.length >> 1, first = true; i < tr.length; i += step) {
+        if (!first && Math.abs(tr[i].x - tr[i - step].x) > W / 2) first = true;
+        if (first) { cx.moveTo(tr[i].x, tr[i].y); first = false; } else cx.lineTo(tr[i].x, tr[i].y);
+      }
+      cx.stroke();
+    }
+    // imagens residuais da bola
+    if (heat > 0.3) for (let i = tr.length - 6; i > 0; i -= 6) {
+      const f = i / tr.length; cx.strokeStyle = hexA(bcol, f * heat * 0.7); cx.lineWidth = 2;
+      cx.beginPath(); cx.arc(tr[i].x, tr[i].y, BR * (1 + (1 - f) * 1.5), 0, 7); cx.stroke();
+    }
+    cx.restore();
+  }
+  // partículas
+  for (const p of S.parts) { cx.globalAlpha = clamp(p.life * 1.6, 0, 1); cx.fillStyle = p.col; cx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }
+  cx.globalAlpha = 1;
+  cx.restore();
+  // ===== tintas por cima do cenário (a bola e as raquetes vêm depois, por cima de tudo) =====
+  // vinheta pulsante (a partir da 14ª pancada)
+  if (k >= 14 && S.phase !== 'menu') {
+    const pulse = 0.5 + 0.5 * Math.sin(S.t * (6 + k * 0.2));
+    const g = cx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.62);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, hexA(b.color, Math.min(0.45, 0.1 + (k - 14) * 0.03) * (0.6 + pulse * 0.4)));
+    cx.fillStyle = g; fillView();
+  }
+  // moldura que brilha com o calor da arena
+  if (heat > 0.05 && S.phase !== 'menu') { cx.strokeStyle = rgb(gridC, heat * (0.6 + pulse * 0.4)); cx.lineWidth = 4 + heat * 8; cx.strokeRect(0, 0, W, H); }
+  if (S.tierFx && !imp && S.tierFx.t > 1.2) { cx.globalAlpha = (S.tierFx.t - 1.2) * 2.5; cx.fillStyle = S.tierFx.col; fillView(); cx.globalAlpha = 1; }
+  if (S.flash > 0 && !imp) { cx.globalAlpha = S.flash; cx.fillStyle = S.flashCol; fillView(); cx.globalAlpha = 1; }
+  if (powersOn() && S.pw.stop > 0) {
+    const st = S.pw.stop;
+    cx.save(); cx.globalCompositeOperation = 'difference'; cx.fillStyle = 'rgba(255,255,255,.92)'; fillView(); cx.restore();
+    cx.strokeStyle = '#ffc23a'; cx.lineWidth = 4; cx.beginPath(); cx.arc(W / 2, H / 2, 80, 0, 7); cx.stroke();
+    const ang = -Math.PI / 2 + (1.7 - st) * 2.5;
+    cx.beginPath(); cx.moveTo(W / 2, H / 2); cx.lineTo(W / 2 + Math.cos(ang) * 70, H / 2 + Math.sin(ang) * 70); cx.stroke();
+  }
+  drawDrama();
+  // ===== camada de cima: raquetes e bola, sempre visíveis =====
+  cx.save(); applyCam(imp, k);
+  paddle(LX, S.p1.y, camo > 0 ? '#3a2050' : CHARS.p1.col, PH * p1Size(), camo > 0 ? 0.3 : 1, 'l');
+  paddle(RX, S.p2.y, CHARS.p2.col, PH * S.p2.size, 1, 'r');
+  drawCards();
+  if (S.phase !== 'menu' && S.phase !== 'boom' && !hidden) {
+    if (k >= 12 && !imp) {
+      // fantasmas cromáticos
+      const o = Math.min(7, (k - 11) * 1.2);
+      cx.globalAlpha = 0.5;
+      cx.fillStyle = '#ff2a55'; cx.beginPath(); cx.arc(b.x - o, b.y, BR, 0, 7); cx.fill();
+      cx.fillStyle = '#2ae8ff'; cx.beginPath(); cx.arc(b.x + o, b.y, BR, 0, 7); cx.fill();
+      cx.globalAlpha = 1;
+    }
+    ballDraw(b.x, b.y, b.color, 14 + S.mult * 4 + k);
+  }
+  if (powersOn() && S.pw.decoy) ballDraw(S.pw.decoy.x, S.pw.decoy.y, b.color, 14 + S.mult * 4);
+  // raios em volta da bola (a partir da 18ª pancada)
+  if (k >= 18 && S.phase === 'play' && !imp && !hidden) bolts(b.x, b.y, b.color, Math.min(5, k - 16), 26 + k);
+  // quadro de impacto: o congelamento curto da pancada (ele mesmo redesenha a bola e quem bateu)
+  if (imp) { impactFrame(imp); LIGHT = false; }
+  cx.restore();
+}
+// Quadro de impacto estilo Lethal League: tela escurece, linhas de foco, silhuetas e a bola tremendo
+function impactFrame(imp) {
+  const k = S.combo, p = 1 - clamp(S.hitstop / imp.dur, 0, 1);
+  const icol = imp.col;
+  const pal = IMPACT_PALS[k < 6 ? 0 : 1 + ((k - 6) % (IMPACT_PALS.length - 1))];
+  cx.fillStyle = k < 6 ? 'rgba(0,0,0,' + Math.min(0.88, 0.5 + imp.mult * 0.06) + ')' : pal.bg;
+  LIGHT = k >= 6 && lum(pal.bg) > 0.6;
+  fillView();
+  // linhas de foco (um caminho só, um preenchimento só)
+  const rays = Math.min(72, 18 + k * 4), R = 1200, inner = 40 + (1 - p) * 30;
+  cx.fillStyle = pal.ray ? hexA(pal.ray, Math.min(0.7, 0.3 + k * 0.03)) : hexA(icol, Math.min(0.55, 0.18 + k * 0.03));
+  cx.beginPath();
+  for (let i = 0; i < rays; i++) {
+    const a = (i / rays) * Math.PI * 2 + Math.sin(i * 12.9898) * 0.08 + p * 0.05;
+    const w = 0.006 + ((i * 7) % 5) * 0.004;
+    cx.moveTo(imp.x + Math.cos(a) * inner, imp.y + Math.sin(a) * inner);
+    cx.lineTo(imp.x + Math.cos(a - w) * R, imp.y + Math.sin(a - w) * R);
+    cx.lineTo(imp.x + Math.cos(a + w) * R, imp.y + Math.sin(a + w) * R);
+    cx.closePath();
+  }
+  cx.fill();
+  // silhueta de quem bateu
+  const hp = imp.side === 'l' ? S.p1 : S.p2, hy = hp.y, hx = imp.side === 'l' ? LX : RX, hh = PH * (imp.side === 'l' ? p1Size() : hp.size);
+  cx.fillStyle = pal.ink; cx.fillRect(hx - 3, hy - hh / 2 - 3, PW + 6, hh + 6);
+  // anel de carga que fecha sobre a bola
+  cx.strokeStyle = pal.ink; cx.lineWidth = 3;
+  cx.beginPath(); cx.arc(imp.x, imp.y, BR + 6 + (1 - p) * (60 + k * 6), 0, 7); cx.stroke();
+  // bola tremendo
+  const j = 1.5 + imp.mult * 0.9 + k * 0.2;
+  const bx = imp.x + rnd(-j, j), by = imp.y + rnd(-j, j), br = BR * (1.3 + Math.min(0.8, k * 0.05));
+  glowAt(bx, by, icol, br + 30 + k * 2);
+  cx.fillStyle = icol; cx.beginPath(); cx.arc(bx, by, br, 0, 7); cx.fill();
+  cx.strokeStyle = pal.ink; cx.lineWidth = 3; cx.stroke();
+  if (imp.dur >= 0.1) sfxText(imp.sfx, clamp(imp.x + (imp.side === 'l' ? 170 : -170), 160, W - 160), clamp(imp.y + 60, 70, H - 40), 46 + Math.min(40, k * 3), '#ffffff', imp.rot, 1, '#05060f');
+  if (k >= 18) bolts(bx, by, '#ffffff', 4, 40 + k * 2);
+  // número de velocidade (em quadro claro, tinta escura com contorno branco)
+  if (imp.dur >= 0.12) {
+    const s = 1 + (1 - p) * 0.25;
+    let nc = icol, ns = '#000';
+    if (LIGHT && lum(nc) > 0.6) { nc = INK; ns = '#ffffff'; }
+    cx.save();
+    cx.translate(clamp(imp.x + (imp.side === 'l' ? 120 : -120), 120, W - 120), clamp(imp.y - 70, 60, H - 40)); cx.scale(s, s);
+    txtDraw(imp.mult.toFixed(1) + 'x', 0, 0, 64, nc, -0.08, 1, ns, '64px Bangers, Impact, sans-serif');
+    cx.restore();
+  }
+}
+// texto de efeito com contorno (vira imagem pronta e é reaproveitado enquanto aparece)
+function sfxText(txt, x, y, size, col, rot, alpha, stroke) {
+  // contraste: em fundo claro, texto claro vira tinta escura com contorno branco
+  if (LIGHT && lum(col) > 0.6) { col = INK; stroke = '#ffffff'; }
+  txtDraw(txt, x, y, Math.round(size), col, rot, alpha, stroke);
+}
+const MENACE_SPOTS = [[90, 70], [880, 470], [860, 80], [110, 480], [300, 40], [660, 505], [480, 70], [480, 480]];
+function menace() {
+  const n = Math.min(MENACE_SPOTS.length, 2 + Math.floor((S.mult - 2.5) * 1.2) + Math.floor(S.combo / 8));
+  const a = Math.min(0.75, 0.25 + (S.mult - 2.5) * 0.1), mc = THEMES.neon.menace;
+  for (let i = 0; i < n; i++) {
+    const [x, y] = MENACE_SPOTS[i], j = 1.5 + S.mult * 0.4;
+    txtDraw('ゴ', x + rnd(-j, j), y + rnd(-j, j), 34 + (i % 3) * 8, mc[0], -0.2 + (i % 2) * 0.35, a, mc[1]);
+  }
+}
+function bolts(x, y, col, n, rad) {
+  cx.strokeStyle = col; cx.lineWidth = 2; cx.globalAlpha = 0.85;
+  cx.beginPath();
+  for (let i = 0; i < n; i++) {
+    let a = rnd(0, Math.PI * 2), px = x, py = y;
+    cx.moveTo(px, py);
+    for (let s = 1; s <= 4; s++) { a += rnd(-0.6, 0.6); px = x + Math.cos(a) * rad * s / 4; py = y + Math.sin(a) * rad * s / 4; cx.lineTo(px, py); }
+  }
+  cx.stroke();
+  cx.globalAlpha = 1;
+}
+const BG_STOPS = [[5, 6, 15], [22, 8, 52], [48, 6, 58], [70, 6, 36], [78, 22, 6], [84, 52, 8]];
+const GRID_STOPS = [[120, 90, 220], [192, 38, 211], [255, 26, 140], [255, 90, 40], [255, 170, 40], [255, 236, 140]];
+function ramp(stops, t) {
+  const x = clamp(t, 0, 1) * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(x)), f = x - i;
+  return stops[i].map((v, j) => Math.round(v + (stops[i + 1][j] - v) * f));
+}
+function rgb(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')';
+}
+// raquete neon: brilho de imagem pronta (sem sombra borrada) + corpo arredondado
+function paddle(x, y, col, ph, alpha, side) {
+  const r = PW / 2;
+  cx.save(); cx.globalAlpha = alpha * 0.55;
+  cx.drawImage(glowImg(col), x - 24, y - ph / 2 - 26, PW + 48, ph + 52);
+  cx.globalAlpha = alpha;
+  cx.fillStyle = col;
+  cx.beginPath();
+  cx.moveTo(x + r, y - ph / 2); cx.arc(x + r, y - ph / 2 + r, r, Math.PI, 0); cx.lineTo(x + PW, y + ph / 2 - r);
+  cx.arc(x + r, y + ph / 2 - r, r, 0, Math.PI); cx.lineTo(x, y - ph / 2 + r); cx.closePath(); cx.fill();
+  cx.fillStyle = 'rgba(255,255,255,.45)'; cx.fillRect(x + 3, y - ph / 2 + r, 3, ph - PW);
+  cx.restore();
+}
+// bola neon: brilho de imagem pronta + miolo
+function ballDraw(x, y, col, blur) {
+  glowAt(x, y, col, BR + blur);
+  cx.fillStyle = col; cx.beginPath(); cx.arc(x, y, BR, 0, 7); cx.fill();
+  cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(x - 2.5, y - 2.5, BR * 0.38, 0, 7); cx.fill();
+}
+function countTxt() { const t = S.serveT; return t > 1.9 ? '3' : t > 1.3 ? '2' : t > 0.7 ? '1' : 'ENTER!!'; }
+// rostos dos duelistas no fundo da arena quando um Phong ativa
+function drawFaces() {
+  const f = S.faceFx, a = clamp(f.t / 0.4, 0, 1) * clamp((2.2 - f.t) / 0.2, 0, 1);
+  const h = H * 0.94, w = h * 200 / 220, y = (H - h) / 2;
+  cx.save(); cx.globalAlpha = 0.34 * a;
+  cx.drawImage(PORT.jojo, 8, y, w, h);
+  cx.drawImage(PORT[S.opp.id], W - 8 - w, y, w, h);
+  cx.restore();
+  // (a fórmula escrita fica na camada das mensagens, em draw)
+}
+
+let last = performance.now();
+function gameLoop(t) {
+  const dt = Math.min(0.033, (t - last) / 1000); last = t;
+  if (S.phase !== 'paused' && S.phase !== 'menu') update(dt);
+  else if (S.phase === 'menu') idleMenu(dt);
+  draw(); cbar(); themeHud();
+  requestAnimationFrame(gameLoop);
+}
+let idleT = 0;
+function idleMenu(dt) {
+  idleT += dt;
+  S.p1.y = H / 2 + Math.sin(idleT * 1.3) * 120;
+  S.p2.y = H / 2 + Math.sin(idleT * 1.1 + 2) * 120;
+  updateFx(dt);
+}
+
+/* ======================= ENTRADAS ======================= */
+document.addEventListener('pointerdown', () => sound.unlock(), { capture: true });
+document.addEventListener('keydown', e => {
+  sound.unlock();
+  const k = e.key.toLowerCase();
+  if (S.phase === 'vs' && (k === ' ' || k === 'enter')) { e.preventDefault(); beginDuel(); return; }
+  if (S.phase === 'coin' && S.mode !== '2p' && (k === ' ' || k === 'enter')) { e.preventDefault(); coinRoll(); return; }
+  if (S.phase === 'bet' && S.betSt && humanSide(S.betSt.chooser) && /^[1-9]$/.test(k)) { betPick(Number(k)); return; }
+  if (k === 'p' || k === 'escape') { if (S.phase === 'paused') resumeGame(); else pauseGame(); return; }
+  if (['arrowup', 'arrowdown', ' '].includes(k) && S.phase !== 'menu') e.preventDefault();
+  if (k === ' ' && !e.repeat) golpe();
+  keys.add(k);
+});
+document.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+window.addEventListener('blur', () => { keys.clear(); for (const k in btn) btn[k] = false; pauseGame(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+
+document.querySelectorAll('.tb').forEach(el => {
+  const k = el.dataset.k;
+  const on = e => { e.preventDefault(); btn[k] = true; el.classList.add('on'); try { el.setPointerCapture(e.pointerId); } catch (_) {} };
+  const off = () => { btn[k] = false; el.classList.remove('on'); };
+  el.addEventListener('pointerdown', on);
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => el.addEventListener(ev, off));
+  el.addEventListener('contextmenu', e => e.preventDefault());
+});
+
+const drags = new Map();
+function canvasY(e) { const r = cv.getBoundingClientRect(); return clamp(((e.clientY - r.top) / r.height * H - H / 2) * arenaZ() + H / 2, 0, H); }
+function sideOf(e) { const r = cv.getBoundingClientRect(); return S.mode === '2p' && e.clientX - r.left > r.width / 2 ? 'p2' : 'p1'; }
+cv.addEventListener('pointerdown', e => {
+  if (S.phase === 'menu') return;
+  e.preventDefault();
+  const who = sideOf(e); drags.set(e.pointerId, who); S[who].target = canvasY(e);
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+});
+cv.addEventListener('pointermove', e => { const who = drags.get(e.pointerId); if (who) S[who].target = canvasY(e); });
+const endDrag = e => { const who = drags.get(e.pointerId); if (who) { S[who].target = null; drags.delete(e.pointerId); } };
+['pointerup', 'pointercancel'].forEach(ev => cv.addEventListener(ev, endDrag));
+
+function choose(attr, val) {
+  document.querySelectorAll('[data-' + attr + ']').forEach(b => b.setAttribute('aria-pressed', b.dataset[attr] === val));
+}
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
+  S.mode = b.dataset.mode; choose('mode', S.mode); sound.click(); setModeClass();
+}));
+document.querySelectorAll('[data-diff]').forEach(b => b.addEventListener('click', () => { S.diff = b.dataset.diff; choose('diff', S.diff); sound.click(); }));
+$('bStart').addEventListener('click', () => { sound.unlock(); beforeDuel(); });
+$('bAgain').addEventListener('click', () => {
+  if (S.next === 'next') S.campIdx = Math.min(ROSTER.length - 1, S.campIdx + 1);
+  if (S.next === 'restart') S.campIdx = 0;
+  beforeDuel();
+});
+$('bGolpe').addEventListener('pointerdown', e => { e.preventDefault(); $('bGolpe').classList.add('on'); golpe(); });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => $('bGolpe').addEventListener(ev, () => $('bGolpe').classList.remove('on')));
+$('vs').addEventListener('click', beginDuel);
+$('bReset').addEventListener('click', () => { S.campIdx = 0; saveCamp(0); resetBalls(); S.deck = { own: {}, eq: [] }; S.offer = null; saveDeck(); campText(); sound.click(); });
+$('oppSel').addEventListener('change', e => { S.freeIdx = Number(e.target.value) || 0; });
+function setModeClass() {
+  document.body.classList.toggle('m-camp', S.mode === 'camp');
+  document.body.classList.toggle('m-1p', S.mode === '1p');
+  document.body.classList.toggle('two', S.mode === '2p');
+  campText(); hud(); resize();
+}
+function saveCamp(i) { try { localStorage.setItem('phongs.camp', String(i)); } catch (e) {} }
+function saveBalls() { try { localStorage.setItem('phongs.balls', JSON.stringify(S.jj)); } catch (e) {} }
+function resetBalls() { S.jj = { cur: START_BALLS }; saveBalls(); }
+function loadBalls() {
+  try { const v = JSON.parse(localStorage.getItem('phongs.balls')); return { cur: clamp(Math.round(v.cur) || START_BALLS, 1, MAX_BALLS) }; }
+  catch (e) { return { cur: START_BALLS }; }
+}
+function loadCamp() { try { const v = parseInt(localStorage.getItem('phongs.camp'), 10); return v >= 0 && v < ROSTER.length ? v : 0; } catch (e) { return 0; } }
+function campText() { $('campTxt').textContent = 'Próximo: duelo ' + (S.campIdx + 1) + ' de ' + ROSTER.length + ', contra ' + ROSTER[S.campIdx].name + '. Você tem ' + S.jj.cur + (S.jj.cur === 1 ? ' bola.' : ' bolas.'); }
+$('bMenu').addEventListener('click', toMenu);
+$('bResume').addEventListener('click', resumeGame);
+$('bQuit').addEventListener('click', toMenu);
+$('bPause').addEventListener('click', () => { if (S.phase === 'paused') resumeGame(); else pauseGame(); });
+$('bMute').addEventListener('click', () => {
+  sound.unlock(); sound.setMuted(!sound.muted);
+  $('bMute').classList.toggle('off', sound.muted);
+});
+
+window.__excelPong = { S, scorePoint, endGame, startMatch, beginDuel, ROSTER, update, draw, get W() { return W; }, CARDS, golpe, beforeDuel, cbar, swapScene, startCoin, coinRoll, startBet, betPick };
+buildPortraits();
+ROSTER.forEach((r, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = r.name + ' ' + r.stand; $('oppSel').append(o); });
+S.campIdx = loadCamp(); S.jj = loadBalls(); S.deck = loadDeck(); S.jc = newJc();
+setModeClass();
+hud(); resize();
+requestAnimationFrame(gameLoop);
+}
+</script>
+</body>
+</html>
